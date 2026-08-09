@@ -95,6 +95,50 @@ export const registerInputSchema = z.object({
   notes: z.string().default("")
 });
 
+export const directorInputSchema = z.object({
+  din: z.string().regex(/^\d{8}$/, "A DIN is 8 digits"),
+  name: z.string().min(2),
+  designation: z.enum([
+    "director",
+    "managing-director",
+    "whole-time-director",
+    "independent-director",
+    "nominee-director",
+    "additional-director",
+    "alternate-director"
+  ]),
+  appointmentDate: isoDate,
+  isWoman: z.boolean().default(false),
+  isResidentInIndia: z.boolean().default(true),
+  dscExpiryDate: isoDate.nullable().default(null),
+  lastKycFinancialYearEnd: isoDate.nullable().default(null)
+});
+
+export const kmpInputSchema = z.object({
+  name: z.string().min(2),
+  role: z.enum(["managing-director", "ceo", "manager", "company-secretary", "cfo", "whole-time-director"]),
+  appointmentDate: isoDate,
+  membershipNumber: z.string().nullable().default(null)
+});
+
+/**
+ * One payload for the whole onboarding wizard. The cutoff date closes every obligation
+ * due before it — the mechanism proven in scripts/seed.mts: a real engagement starts on
+ * a date, and history before it belongs to the predecessor's file.
+ */
+export const onboardInputSchema = z.object({
+  company: companyInputSchema,
+  directors: z.array(directorInputSchema).default([]),
+  kmp: z.array(kmpInputSchema).default([]),
+  /** The most recent AGM actually held, where one has been. */
+  lastAgmDate: isoDate.nullable().default(null),
+  /** Recent board meetings, newest or oldest first — order does not matter. */
+  boardMeetingDates: z.array(isoDate).default([]),
+  registers: z.array(z.object({ registerCode: z.string().min(1), isMaintained: z.boolean() })).default([]),
+  /** Obligations due before this date are closed as handled by the predecessor. */
+  onboardedOn: isoDate
+});
+
 export const advisorSchema = z.object({
   companyId: z.string().min(1),
   question: z.string().min(3, "Ask a question of at least a few words")

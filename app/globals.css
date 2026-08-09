@@ -913,3 +913,127 @@ label {
   filter: brightness(1.08);
   text-decoration: none;
 }
+
+/* ---------------- Onboarding wizard ---------------- */
+
+.wizard-rail {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+.wizard-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-soft);
+  cursor: default;
+}
+.wizard-step[data-state="current"] {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+.wizard-step[data-state="done"] {
+  color: var(--good);
+  cursor: pointer;
+}
+.wizard-step-index {
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: var(--surface-strong);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10.5px;
+  font-weight: 650;
+}
+.wizard-hint {
+  font-size: 11px;
+  color: var(--text-faint);
+  margin-top: 3px;
+}
+.wizard-flags {
+  gap: 16px;
+}
+.wizard-flags label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--text-soft);
+}
+.wizard-financials {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 22px;
+}
+@media (max-width: 900px) {
+  .wizard-financials {
+    grid-template-columns: 1fr;
+  }
+}
+.wizard-preview {
+  border-left: 1px solid var(--border);
+  padding-left: 20px;
+  max-height: 520px;
+  overflow-y: auto;
+}
+.wizard-applicability {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 12.5px;
+}
+.wizard-applicability:last-child {
+  border-bottom: none;
+}
+.wizard-applicability[data-applicable="false"] {
+  opacity: 0.62;
+}
+.wizard-person {
+  align-items: flex-end;
+  margin-bottom: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed var(--border);
+}
+.wizard-person-flags {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11.5px;
+  color: var(--text-soft);
+}
+.wizard-person-flags label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.wizard-register {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.wizard-register:last-child {
+  border-bottom: none;
+}
+.wizard-nav {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
