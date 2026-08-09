@@ -25,7 +25,12 @@ export default function PortfolioPage() {
   return (
     <>
       <div className="page-head">
-        <h1>Portfolio</h1>
+        <div className="inline" style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
+          <h1>Portfolio</h1>
+          <Link href="/companies/new" className="button-link">
+            + New company
+          </Link>
+        </div>
         <p className="subtitle">
           Statutory position of every company on the books as at <strong>{asOf}</strong>. Every date and figure below is
           computed from the Companies Act, 2013 and the rules made under it — open a company to see the provision behind
@@ -35,7 +40,8 @@ export default function PortfolioPage() {
 
       {portfolio.length === 0 ? (
         <div className="card empty">
-          No companies yet. Run <code className="mono">npm run seed</code> to load the demo portfolio, or POST to{" "}
+          No companies yet. <Link href="/companies/new">Onboard one in the wizard</Link>, run{" "}
+          <code className="mono">npm run seed</code> to load the demo portfolio, or POST to{" "}
           <code className="mono">/api/companies</code>.
         </div>
       ) : (

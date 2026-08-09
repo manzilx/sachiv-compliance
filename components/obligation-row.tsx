@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { formatInr } from "@/lib/companies-act/classification";
 import { todayIso } from "@/lib/companies-act/dates";
+import { getPlaybook } from "@/lib/companies-act/playbook";
 import type { CompanyContext } from "@/lib/repository";
 import type { ObligationStatus } from "@/lib/types";
 
@@ -29,6 +30,9 @@ export function ObligationRow({
   const [filedDate, setFiledDate] = useState(todayIso());
   const [srn, setSrn] = useState("");
   const [open, setOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
+
+  const playbook = getPlaybook(obligation.guidanceKey);
 
   async function record(status: "filed" | "not-applicable" | "pending") {
     setBusy(true);
@@ -93,7 +97,71 @@ export function ObligationRow({
               {c.provision}
             </span>
           ))}
+          {playbook ? (
+            <button className="guide-toggle" onClick={() => setGuideOpen(!guideOpen)}>
+              {guideOpen ? "Hide the method" : "Why & how"}
+            </button>
+          ) : null}
         </div>
+
+        {guideOpen && playbook ? (
+          <div className="guide">
+            <div className="guide-block">
+              <div className="guide-label">Why it matters</div>
+              <p>{playbook.whyItMatters}</p>
+            </div>
+            <div className="guide-block">
+              <div className="guide-label">If it slips</div>
+              <p>{playbook.consequenceOfDefault}</p>
+            </div>
+            {playbook.prerequisites.length > 0 ? (
+              <div className="guide-block">
+                <div className="guide-label">Before anything can be filed</div>
+                <ul>
+                  {playbook.prerequisites.map((p, i) => (
+                    <li key={i}>{p}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+            <div className="guide-block">
+              <div className="guide-label">The method</div>
+              <ol className="guide-steps">
+                {playbook.steps.map((step, i) => (
+                  <li key={i}>
+                    <strong>{step.title}.</strong> {step.detail}{" "}
+                    <span className="guide-produces">→ {step.produces}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+            {playbook.attachments.length > 0 ? (
+              <div className="guide-block">
+                <div className="guide-label">Goes with the form</div>
+                <ul>
+                  {playbook.attachments.map((a, i) => (
+                    <li key={i}>{a}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+            <div className="guide-block">
+              <div className="guide-label">Who signs</div>
+              <p>{playbook.whoSigns}</p>
+            </div>
+            {playbook.commonMistakes.length > 0 ? (
+              <div className="guide-block">
+                <div className="guide-label">Common mistakes</div>
+                <ul>
+                  {playbook.commonMistakes.map((m, i) => (
+                    <li key={i}>{m}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+            <div className="guide-refs">{playbook.references.join(" · ")}</div>
+          </div>
+        ) : null}
 
         {open ? (
           <div className="row" style={{ marginTop: 10 }}>

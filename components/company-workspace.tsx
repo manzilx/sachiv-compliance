@@ -5,13 +5,17 @@ import { useMemo, useState } from "react";
 import { AdvisorPanel } from "@/components/advisor-panel";
 import { DraftingPanel } from "@/components/drafting-panel";
 import { EventForm } from "@/components/event-form";
+import { JourneyRail } from "@/components/journey-rail";
+import { NextActionPanel } from "@/components/next-action";
 import { ObligationRow } from "@/components/obligation-row";
 import { formatInr } from "@/lib/companies-act/classification";
+import { buildJourney } from "@/lib/companies-act/journey";
 import { REGISTER_CATALOGUE } from "@/lib/companies-act/registers";
+import { nextAction } from "@/lib/guidance";
 import type { CompanyContext } from "@/lib/repository";
 import type { ObligationSeverity } from "@/lib/types";
 
-type TabId = "calendar" | "findings" | "applicability" | "meetings" | "registers" | "events" | "advisor" | "drafting";
+type TabId = "journey" | "calendar" | "findings" | "applicability" | "meetings" | "registers" | "events" | "advisor" | "drafting";
 
 const severityClass: Record<ObligationSeverity, string> = {
   critical: "badge badge-critical",
@@ -22,7 +26,7 @@ const severityClass: Record<ObligationSeverity, string> = {
 
 export function CompanyWorkspace({ initialContext }: { initialContext: CompanyContext }) {
   const [context, setContext] = useState(initialContext);
-  const [tab, setTab] = useState<TabId>("calendar");
+  const [tab, setTab] = useState<TabId>("journey");
 
   const { company, snapshot, meetings, events, registers, directors } = context;
 
@@ -31,7 +35,11 @@ export function CompanyWorkspace({ initialContext }: { initialContext: CompanyCo
   const applicable = snapshot.profile.applicability.filter((a) => a.applicable);
   const completed = snapshot.statuses.filter((s) => s.state === "completed");
 
+  const action = useMemo(() => nextAction(snapshot), [snapshot]);
+  const journey = useMemo(() => buildJourney(snapshot), [snapshot]);
+
   const tabs: { id: TabId; label: string; count?: number }[] = [
+    { id: "journey", label: "Journey" },
     { id: "calendar", label: "Calendar", count: snapshot.overdue.length + snapshot.dueSoon.length },
     { id: "findings", label: "Findings", count: adverseFindings.length },
     { id: "applicability", label: "Applicability", count: applicable.length },
@@ -44,6 +52,8 @@ export function CompanyWorkspace({ initialContext }: { initialContext: CompanyCo
 
   return (
     <>
+      <NextActionPanel action={action} onOpenCalendar={() => setTab("calendar")} />
+
       <div className="tabs">
         {tabs.map((t) => (
           <button key={t.id} className="tab" data-active={tab === t.id} onClick={() => setTab(t.id)}>
@@ -52,6 +62,12 @@ export function CompanyWorkspace({ initialContext }: { initialContext: CompanyCo
           </button>
         ))}
       </div>
+
+      {tab === "journey" && (
+        <Section title="Readiness journey" eyebrow="not-applicable items are excluded from every percentage">
+          <JourneyRail phases={journey} />
+        </Section>
+      )}
 
       {tab === "calendar" && (
         <>
