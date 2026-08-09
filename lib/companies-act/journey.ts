@@ -79,7 +79,17 @@ function phaseFor(status: ObligationStatus): JourneyPhaseKey {
 }
 
 /** Finding-key prefixes per phase. Positive confirmations are emitted at low severity and are not blockers. */
-const BOARD_FINDING_PREFIXES = ["board-meeting", "notice-", "quorum-", "opc-single-director"];
+const BOARD_FINDING_PREFIXES = [
+  "board-meeting",
+  "notice-",
+  "quorum-",
+  "opc-single-director",
+  "dsc-",
+  "kyc-",
+  "resident-director",
+  "woman-director",
+  "independent-directors"
+];
 const ANNUAL_FINDING_PREFIXES = ["agm-"];
 const REGISTER_FINDING_PREFIX = "register-";
 const MINUTES_FINDING_PREFIX = "minutes-";

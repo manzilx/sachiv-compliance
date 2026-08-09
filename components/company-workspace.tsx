@@ -95,6 +95,11 @@ export function CompanyWorkspace({ initialContext }: { initialContext: CompanyCo
 
       {tab === "calendar" && (
         <>
+          <div className="inline" style={{ justifyContent: "flex-end", marginBottom: 8 }}>
+            <a className="linklike" href={`/api/companies/${company.id}/calendar.ics`} title="Every open due date as an all-day event with a 7-day reminder">
+              Export to calendar (.ics)
+            </a>
+          </div>
           <Section title="Overdue" eyebrow={`${snapshot.overdue.length} item(s)`}>
             {snapshot.overdue.length ? (
               snapshot.overdue.map((o) => <ObligationRow key={o.id} obligation={o} companyId={company.id} onUpdate={setContext} evidenceCount={evidenceCounts.get(o.id) ?? 0} />)

@@ -43,9 +43,30 @@ export function DraftingPanel({ companyId }: { companyId: string }) {
           ...(meetingDate ? { meetingDate } : {})
         })
       });
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error ?? "Could not produce the draft.");
-      setDraft(payload);
+      if (!response.ok) {
+        // Pre-stream failures are ordinary JSON.
+        const payload = await response.json().catch(() => null);
+        throw new Error(payload?.error ?? "Could not produce the draft.");
+      }
+
+      const mode = response.headers.get("X-Draft-Mode") ?? "offline";
+      const provider = response.headers.get("X-Draft-Provider") ?? "";
+      setDraft({ text: "", mode, provider });
+
+      // The document streams in as the model writes it.
+      const reader = response.body?.getReader();
+      if (!reader) throw new Error("The browser could not read the response stream.");
+      const decoder = new TextDecoder();
+      let text = "";
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        text += decoder.decode(value, { stream: true });
+        setDraft({ text, mode, provider });
+      }
+      text = (text + decoder.decode()).trim();
+      if (!text) throw new Error("The draft came back empty.");
+      setDraft({ text, mode, provider });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not produce the draft.");
     } finally {
@@ -113,8 +134,8 @@ export function DraftingPanel({ companyId }: { companyId: string }) {
           </button>
           {busy ? (
             <span className="faint" style={{ fontSize: 12 }}>
-              Drafting… {elapsed}s. A full document takes a minute or two. If the model does not respond you still get
-              the complete template.
+              Drafting… {elapsed}s. The document streams in below as it is written. If the model does not respond you
+              still get the complete template.
             </span>
           ) : selected ? (
             <span className="faint" style={{ fontSize: 12 }}>

@@ -568,6 +568,7 @@ export function getCompanyContext(companyId: string, asOf = todayIso()): Company
   const events = listEvents(companyId);
   const filings = listFilings(companyId);
   const registers = listRegisters(companyId);
+  const directors = listDirectors(companyId);
 
   const snapshot = buildComplianceSnapshot({
     company,
@@ -575,13 +576,14 @@ export function getCompanyContext(companyId: string, asOf = todayIso()): Company
     meetings,
     filings,
     registers,
+    directors,
     financialYearEnds: recentFinancialYearEnds(company, asOf),
     asOf
   });
 
   return {
     company,
-    directors: listDirectors(companyId),
+    directors,
     kmp: listKmp(companyId),
     meetings,
     events,

@@ -295,64 +295,109 @@ export function buildTemplate(input: DraftInput): string {
   }
 }
 
-export interface DraftResult {
+export interface DraftStream {
+  /** Known before the first chunk: whether the model is in play at all. */
   mode: "live" | "offline";
   model: string;
   provider: string;
-  text: string;
+  /** The document text, in order. Offline mode yields once; live mode yields per token batch. */
+  chunks: AsyncGenerator<string>;
 }
 
-export async function runDraft(input: DraftInput): Promise<DraftResult> {
+function offlineTemplateText(template: string): string {
+  return `${template}\n\n---\n\n*Offline mode — this is the deterministic template, complete and usable as it stands. Set \`DEEPSEEK_API_KEY\` in \`.env\` to have ${aiConfig.displayName} complete the drafting language over the same facts.*`;
+}
+
+function fallbackText(template: string, reason: string): string {
+  // The template is a complete, usable document on its own — hand that back rather than fail.
+  return `${template}\n\n---\n\n> **This is the deterministic template**, complete and usable as it stands. ${aiConfig.displayName} did not respond (${reason}), so the drafting language was not completed. Every citation, date and figure above is the computed one.`;
+}
+
+function buildDraftMessages(input: DraftInput, template: string) {
+  return [
+    { role: "system" as const, content: CS_SYSTEM_PROMPT },
+    {
+      role: "user" as const,
+      content: [
+        `COMPANY FILE\n${buildCompanyFile(input.context)}`,
+        "",
+        `TASK\nComplete the secretarial document below for this company. Fill in every square-bracketed placeholder that the company file lets you fill. Leave a placeholder in place, in square brackets, where the file genuinely does not contain the fact — never invent a name, a date, an amount or an SRN.`,
+        "",
+        `Subject / business: ${input.subject || "(not specified — infer from the company file and say what you assumed)"}`,
+        input.facts ? `Additional facts from the user: ${input.facts}` : "",
+        "",
+        "Return the completed document in markdown. Keep every statutory citation and every compliance note that appears in the skeleton — they are correct. Do not change any date or figure.",
+        "",
+        `SKELETON\n${template}`
+      ]
+        .filter(Boolean)
+        .join("\n")
+    }
+  ];
+}
+
+/**
+ * Streaming draft. The ~100-second generation now reaches the screen as it happens
+ * instead of after a silent wait. Failure at any point degrades to the deterministic
+ * template: before the first token the template replaces the output entirely; after
+ * tokens have flowed, a clearly-marked note says where the stream broke off.
+ */
+export async function runDraftStream(input: DraftInput): Promise<DraftStream> {
   const template = buildTemplate(input);
+  const meta = { model: aiConfig.chatModel, provider: aiConfig.displayName };
 
   if (!isAiConfigured()) {
     return {
+      ...meta,
       mode: "offline",
-      model: aiConfig.chatModel,
-      provider: aiConfig.displayName,
-      text: `${template}\n\n---\n\n*Offline mode — this is the deterministic template, complete and usable as it stands. Set \`DEEPSEEK_API_KEY\` in \`.env\` to have ${aiConfig.displayName} complete the drafting language over the same facts.*`
+      chunks: (async function* () {
+        yield offlineTemplateText(template);
+      })()
     };
   }
 
+  let stream: Awaited<ReturnType<ReturnType<typeof getClient>["chat"]["completions"]["create"]>>;
   try {
     const client = getClient(AI_TIMEOUT_MS.drafting);
-    const response = await client.chat.completions.create({
+    stream = await client.chat.completions.create({
       model: aiConfig.chatModel,
       temperature: 0.3,
-      messages: [
-      { role: "system", content: CS_SYSTEM_PROMPT },
-        {
-          role: "user",
-          content: [
-            `COMPANY FILE\n${buildCompanyFile(input.context)}`,
-            "",
-            `TASK\nComplete the secretarial document below for this company. Fill in every square-bracketed placeholder that the company file lets you fill. Leave a placeholder in place, in square brackets, where the file genuinely does not contain the fact — never invent a name, a date, an amount or an SRN.`,
-            "",
-            `Subject / business: ${input.subject || "(not specified — infer from the company file and say what you assumed)"}`,
-            input.facts ? `Additional facts from the user: ${input.facts}` : "",
-            "",
-            "Return the completed document in markdown. Keep every statutory citation and every compliance note that appears in the skeleton — they are correct. Do not change any date or figure.",
-            "",
-            `SKELETON\n${template}`
-          ]
-            .filter(Boolean)
-            .join("\n")
-        }
-      ]
+      stream: true,
+      messages: buildDraftMessages(input, template)
     });
-
-    const text = response.choices[0]?.message?.content?.trim();
-    if (!text) throw new Error("The model returned an empty response.");
-
-    return { mode: "live", model: aiConfig.chatModel, provider: aiConfig.displayName, text };
   } catch (error) {
-    // The template is a complete, usable document on its own — hand that back rather than fail.
     const reason = error instanceof Error ? error.message : "the model call failed";
     return {
+      ...meta,
       mode: "offline",
-      model: aiConfig.chatModel,
-      provider: aiConfig.displayName,
-      text: `${template}\n\n---\n\n> **This is the deterministic template**, complete and usable as it stands. ${aiConfig.displayName} did not respond (${reason}), so the drafting language was not completed. Every citation, date and figure above is the computed one.`
+      chunks: (async function* () {
+        yield fallbackText(template, reason);
+      })()
     };
   }
+
+  return {
+    ...meta,
+    mode: "live",
+    chunks: (async function* () {
+      let emittedAnything = false;
+      try {
+        for await (const part of stream as AsyncIterable<{ choices: { delta?: { content?: string | null } }[] }>) {
+          const delta = part.choices[0]?.delta?.content;
+          if (delta) {
+            emittedAnything = true;
+            yield delta;
+          }
+        }
+        if (!emittedAnything) yield fallbackText(template, "the model returned an empty response");
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : "the stream failed";
+        if (emittedAnything) {
+          yield `\n\n---\n\n> **The stream broke off here** (${reason}). The deterministic template below is complete and usable as it stands.\n\n${template}`;
+        } else {
+          yield fallbackText(template, reason);
+        }
+      }
+    })()
+  };
 }

@@ -8,6 +8,7 @@ import { diffDays, financialYearEndOnOrBefore, isAfter, todayIso } from "@/lib/c
 import { assessSmallCompany, hasBoardMeetingRelaxation, requiresAgm } from "@/lib/companies-act/classification";
 import { assessAllApplicability } from "@/lib/companies-act/applicability";
 import { buildAnnualObligations } from "@/lib/companies-act/annual-calendar";
+import { assessDirectors } from "@/lib/companies-act/directors";
 import { buildAllEventObligations, outerLimitForForm } from "@/lib/companies-act/event-obligations";
 import { agmWindow, assessAgm, assessBoardMeetings } from "@/lib/companies-act/meetings";
 import { computeExposure } from "@/lib/companies-act/penalties";
@@ -16,6 +17,7 @@ import type {
   Company,
   CompanyProfile,
   ComplianceFinding,
+  Director,
   Filing,
   Meeting,
   Obligation,
@@ -46,6 +48,8 @@ export interface ComplianceInput {
   meetings: Meeting[];
   filings: Filing[];
   registers: RegisterRecord[];
+  /** The board list, for the director-level checks; optional so calendar-only callers stay simple. */
+  directors?: Director[];
   /** Financial year ends to build the annual calendar for, newest last. */
   financialYearEnds: string[];
   asOf?: string;
@@ -242,6 +246,9 @@ export function buildComplianceSnapshot(input: ComplianceInput): ComplianceSnaps
     });
     findings.push(...assessAgm({ company, window, agm, asOf }));
   }
+
+  /* Director-level checks — DSC validity, per-director KYC, residency, board composition. */
+  findings.push(...assessDirectors({ company, directors: input.directors ?? [], asOf }));
 
   /* Statutory registers. */
   for (const definition of registersFor(company)) {
