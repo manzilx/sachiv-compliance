@@ -1,0 +1,150 @@
+"use client";
+
+import { useState } from "react";
+
+import { formatInr } from "@/lib/companies-act/classification";
+import { todayIso } from "@/lib/companies-act/dates";
+import type { CompanyContext } from "@/lib/repository";
+import type { ObligationStatus } from "@/lib/types";
+
+const stateBadge: Record<string, string> = {
+  overdue: "badge badge-critical",
+  "due-soon": "badge badge-high",
+  upcoming: "badge badge-neutral",
+  completed: "badge badge-good",
+  "not-applicable": "badge badge-neutral"
+};
+
+export function ObligationRow({
+  obligation,
+  companyId,
+  onUpdate
+}: {
+  obligation: ObligationStatus;
+  companyId: string;
+  onUpdate: (context: CompanyContext) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [filedDate, setFiledDate] = useState(todayIso());
+  const [srn, setSrn] = useState("");
+  const [open, setOpen] = useState(false);
+
+  async function record(status: "filed" | "not-applicable" | "pending") {
+    setBusy(true);
+    setError(null);
+    try {
+      const response = await fetch(`/api/companies/${companyId}/obligations`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          obligationId: obligation.id,
+          status,
+          filedDate: status === "filed" ? filedDate : null,
+          srn: status === "filed" && srn ? srn : null,
+          notes: ""
+        })
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error ?? "Could not record that.");
+      onUpdate(payload.context);
+      setOpen(false);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not record that.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="ob">
+      <div className="ob-rail" data-state={obligation.state} />
+      <div className="ob-body">
+        <div className="ob-title">
+          {obligation.formCode ? <span className="badge badge-accent mono">{obligation.formCode}</span> : null}
+          {obligation.title}
+          <span className={stateBadge[obligation.state]}>
+            {obligation.state === "overdue"
+              ? `${Math.abs(obligation.daysRemaining)} days overdue`
+              : obligation.state === "completed"
+                ? "filed"
+                : `${obligation.daysRemaining} days`}
+          </span>
+        </div>
+
+        <div className="ob-meta">
+          Due <strong>{obligation.dueDate}</strong> · {obligation.description}
+        </div>
+        <div className="ob-basis">{obligation.dueDateBasis}</div>
+
+        {obligation.exposure ? (
+          <div className="ob-exposure">
+            <strong>Exposure at {obligation.exposure.daysLate} days late.</strong> Additional fee{" "}
+            <strong>{formatInr(obligation.exposure.additionalFeeInr)}</strong> — {obligation.exposure.additionalFeeBasis}{" "}
+            Penalty on the company <strong>{formatInr(obligation.exposure.companyPenaltyInr)}</strong> and on each
+            officer in default <strong>{formatInr(obligation.exposure.officerPenaltyInr)}</strong>.{" "}
+            {obligation.exposure.penaltyBasis}
+          </div>
+        ) : null}
+
+        <div className="cites">
+          {obligation.citations.map((c, i) => (
+            <span key={i} className="cite" title={c.instrument}>
+              {c.provision}
+            </span>
+          ))}
+        </div>
+
+        {open ? (
+          <div className="row" style={{ marginTop: 10 }}>
+            <div>
+              <label htmlFor={`filed-${obligation.id}`}>Filed on</label>
+              <input
+                id={`filed-${obligation.id}`}
+                type="date"
+                value={filedDate}
+                onChange={(e) => setFiledDate(e.target.value)}
+              />
+            </div>
+            <div>
+              <label htmlFor={`srn-${obligation.id}`}>SRN (optional)</label>
+              <input
+                id={`srn-${obligation.id}`}
+                value={srn}
+                onChange={(e) => setSrn(e.target.value)}
+                placeholder="AA1234567"
+              />
+            </div>
+            <button className="primary" disabled={busy} onClick={() => record("filed")}>
+              {busy ? <span className="spinner" /> : "Save"}
+            </button>
+            <button disabled={busy} onClick={() => setOpen(false)}>
+              Cancel
+            </button>
+          </div>
+        ) : null}
+
+        {error ? <div className="err">{error}</div> : null}
+      </div>
+
+      {!open ? (
+        <div className="ob-actions">
+          {obligation.state === "completed" || obligation.state === "not-applicable" ? (
+            <button disabled={busy} onClick={() => record("pending")}>
+              Reopen
+            </button>
+          ) : (
+            <>
+              <button className="primary" disabled={busy} onClick={() => setOpen(true)}>
+                Mark filed
+              </button>
+              <button disabled={busy} onClick={() => record("not-applicable")} title="Record that this does not apply">
+                N/A
+              </button>
+            </>
+          )}
+        </div>
+      ) : null}
+    </div>
+  );
+}

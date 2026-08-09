@@ -1,0 +1,9 @@
+node_modules/
+.next/
+.next-build/
+out/
+data/
+.env
+.env.local
+*.tsbuildinfo
+.DS_Store

@@ -1,0 +1,375 @@
+"use client";
+
+import { useMemo, useState } from "react";
+
+import { AdvisorPanel } from "@/components/advisor-panel";
+import { DraftingPanel } from "@/components/drafting-panel";
+import { EventForm } from "@/components/event-form";
+import { ObligationRow } from "@/components/obligation-row";
+import { formatInr } from "@/lib/companies-act/classification";
+import { REGISTER_CATALOGUE } from "@/lib/companies-act/registers";
+import type { CompanyContext } from "@/lib/repository";
+import type { ObligationSeverity } from "@/lib/types";
+
+type TabId = "calendar" | "findings" | "applicability" | "meetings" | "registers" | "events" | "advisor" | "drafting";
+
+const severityClass: Record<ObligationSeverity, string> = {
+  critical: "badge badge-critical",
+  high: "badge badge-high",
+  medium: "badge badge-medium",
+  low: "badge badge-low"
+};
+
+export function CompanyWorkspace({ initialContext }: { initialContext: CompanyContext }) {
+  const [context, setContext] = useState(initialContext);
+  const [tab, setTab] = useState<TabId>("calendar");
+
+  const { company, snapshot, meetings, events, registers, directors } = context;
+
+  const adverseFindings = useMemo(() => snapshot.findings.filter((f) => f.severity !== "low"), [snapshot.findings]);
+  const confirmations = useMemo(() => snapshot.findings.filter((f) => f.severity === "low"), [snapshot.findings]);
+  const applicable = snapshot.profile.applicability.filter((a) => a.applicable);
+  const completed = snapshot.statuses.filter((s) => s.state === "completed");
+
+  const tabs: { id: TabId; label: string; count?: number }[] = [
+    { id: "calendar", label: "Calendar", count: snapshot.overdue.length + snapshot.dueSoon.length },
+    { id: "findings", label: "Findings", count: adverseFindings.length },
+    { id: "applicability", label: "Applicability", count: applicable.length },
+    { id: "meetings", label: "Meetings", count: meetings.length },
+    { id: "registers", label: "Registers", count: registers.filter((r) => !r.isMaintained).length },
+    { id: "events", label: "Events", count: events.length },
+    { id: "advisor", label: "Advisor" },
+    { id: "drafting", label: "Drafting" }
+  ];
+
+  return (
+    <>
+      <div className="tabs">
+        {tabs.map((t) => (
+          <button key={t.id} className="tab" data-active={tab === t.id} onClick={() => setTab(t.id)}>
+            {t.label}
+            {t.count != null && t.count > 0 ? <span className="tab-count">{t.count}</span> : null}
+          </button>
+        ))}
+      </div>
+
+      {tab === "calendar" && (
+        <>
+          <Section title="Overdue" eyebrow={`${snapshot.overdue.length} item(s)`}>
+            {snapshot.overdue.length ? (
+              snapshot.overdue.map((o) => <ObligationRow key={o.id} obligation={o} companyId={company.id} onUpdate={setContext} />)
+            ) : (
+              <div className="empty">Nothing is overdue.</div>
+            )}
+          </Section>
+
+          <Section title="Due within 30 days" eyebrow={`${snapshot.dueSoon.length} item(s)`}>
+            {snapshot.dueSoon.length ? (
+              snapshot.dueSoon.map((o) => <ObligationRow key={o.id} obligation={o} companyId={company.id} onUpdate={setContext} />)
+            ) : (
+              <div className="empty">Nothing falls due in the next 30 days.</div>
+            )}
+          </Section>
+
+          <Section title="Upcoming" eyebrow={`${snapshot.upcoming.length} item(s)`}>
+            {snapshot.upcoming.length ? (
+              snapshot.upcoming.map((o) => <ObligationRow key={o.id} obligation={o} companyId={company.id} onUpdate={setContext} />)
+            ) : (
+              <div className="empty">Nothing further in the calendar window.</div>
+            )}
+          </Section>
+
+          <Section title="Completed" eyebrow={`${completed.length} item(s)`}>
+            {completed.length ? (
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Form</th>
+                      <th>Obligation</th>
+                      <th>Due</th>
+                      <th>Filed</th>
+                      <th>SRN</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {completed.map((o) => (
+                      <tr key={o.id}>
+                        <td className="mono">{o.formCode ?? "—"}</td>
+                        <td>{o.title}</td>
+                        <td className="num">{o.dueDate}</td>
+                        <td className="num">
+                          {o.filedDate}
+                          {o.exposure ? <span className="badge badge-high" style={{ marginLeft: 6 }}>{o.exposure.daysLate}d late</span> : null}
+                        </td>
+                        <td className="mono faint">{o.srn ?? "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="empty">Nothing recorded as completed yet.</div>
+            )}
+          </Section>
+        </>
+      )}
+
+      {tab === "findings" && (
+        <>
+          <Section title="Findings requiring action" eyebrow={`${adverseFindings.length} item(s)`}>
+            {adverseFindings.length ? (
+              <div className="card">
+                {adverseFindings.map((f) => (
+                  <div key={f.key} className="finding">
+                    <div className="finding-title">
+                      <span className={severityClass[f.severity]}>{f.severity}</span>
+                      {f.title}
+                    </div>
+                    <div className="finding-detail">{f.detail}</div>
+                    <div className="cites">
+                      {f.citations.map((c, i) => (
+                        <span key={i} className="cite" title={c.instrument}>
+                          {c.provision}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="empty">No adverse findings.</div>
+            )}
+          </Section>
+
+          <Section title="Confirmed compliant" eyebrow={`${confirmations.length} check(s) passed`}>
+            {confirmations.length ? (
+              <div className="card">
+                {confirmations.map((f) => (
+                  <div key={f.key} className="finding">
+                    <div className="finding-title">
+                      <span className="badge badge-good">ok</span>
+                      {f.title}
+                    </div>
+                    <div className="finding-detail">{f.detail}</div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="empty">No confirmations recorded.</div>
+            )}
+          </Section>
+        </>
+      )}
+
+      {tab === "applicability" && (
+        <>
+          <div className="note section">
+            <strong>{snapshot.profile.isSmallCompany ? "Small company under s.2(85)." : "Not a small company."}</strong>{" "}
+            {snapshot.profile.smallCompanyReason} Board meetings:{" "}
+            {snapshot.profile.hasBoardMeetingRelaxation
+              ? "the s.173(5) relaxation applies — one meeting in each half of the calendar year, at least 90 days apart."
+              : "the standard s.173(1) regime applies — four meetings a year, maximum 120-day gap."}
+          </div>
+
+          <div className="grid grid-2">
+            {snapshot.profile.applicability.map((a) => (
+              <div key={a.key} className="card">
+                <div className="finding-title" style={{ marginBottom: 5 }}>
+                  <span className={a.applicable ? "badge badge-accent" : "badge badge-neutral"}>
+                    {a.applicable ? "applies" : "does not apply"}
+                  </span>
+                  {a.label}
+                </div>
+                <div className="finding-detail">{a.reason}</div>
+                {a.applicable ? (
+                  <div className="finding-detail" style={{ marginTop: 6 }}>
+                    <strong>Requirement.</strong> {a.requirement}
+                  </div>
+                ) : null}
+                <div className="cites">
+                  {a.citations.map((c, i) => (
+                    <span key={i} className="cite" title={c.instrument}>
+                      {c.provision}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
+      {tab === "meetings" && (
+        <Section title="Meetings on file" eyebrow={`${meetings.length} recorded`}>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Type</th>
+                  <th>Held</th>
+                  <th>Notice</th>
+                  <th className="right">Present</th>
+                  <th className="right">Board strength</th>
+                  <th>Minutes entered</th>
+                  <th>Agenda</th>
+                </tr>
+              </thead>
+              <tbody>
+                {meetings.map((m) => (
+                  <tr key={m.id}>
+                    <td>
+                      <span className="badge badge-neutral">{m.meetingType}</span>
+                    </td>
+                    <td className="num">{m.meetingDate}</td>
+                    <td className="num faint">{m.noticeDate ?? "—"}</td>
+                    <td className="right num">{m.attendeeCount}</td>
+                    <td className="right num faint">{m.boardStrengthOnDate ?? "—"}</td>
+                    <td className="num">
+                      {m.minutesEnteredDate ?? <span className="badge badge-high">not entered</span>}
+                    </td>
+                    <td className="muted">{m.agenda}</td>
+                  </tr>
+                ))}
+                {meetings.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="empty">
+                      No meetings recorded.
+                    </td>
+                  </tr>
+                ) : null}
+              </tbody>
+            </table>
+          </div>
+          <div className="note" style={{ marginTop: 12 }}>
+            Directors on file: {directors.filter((d) => !d.cessationDate).length} in office. Quorum for a board meeting
+            is one-third of the total strength or two directors, whichever is higher (s.174(1)); for a general meeting it
+            is {company.companyClass === "private" ? "two members" : "5, 15 or 30 members depending on the member count"}{" "}
+            (s.103(1)).
+          </div>
+        </Section>
+      )}
+
+      {tab === "registers" && (
+        <Section title="Statutory registers" eyebrow={`${registers.filter((r) => r.isMaintained).length} of ${registers.length} maintained`}>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Register</th>
+                  <th>Status</th>
+                  <th>Last written up</th>
+                  <th>Kept at</th>
+                  <th>Provision</th>
+                </tr>
+              </thead>
+              <tbody>
+                {registers.map((r) => {
+                  const definition = REGISTER_CATALOGUE.find((d) => d.code === r.registerCode);
+                  return (
+                    <tr key={r.id}>
+                      <td>
+                        <div className="stack">
+                          <strong>{r.registerCode}</strong>
+                          <span className="faint" style={{ fontSize: 11.5 }}>
+                            {definition?.name}
+                          </span>
+                        </div>
+                      </td>
+                      <td>
+                        {r.isMaintained ? (
+                          <span className="badge badge-good">maintained</span>
+                        ) : (
+                          <span className="badge badge-critical">not maintained</span>
+                        )}
+                      </td>
+                      <td className="num faint">{r.lastUpdatedDate ?? "—"}</td>
+                      <td className="muted">{r.keptAt}</td>
+                      <td>
+                        <div className="cites">
+                          {definition?.citations.map((c, i) => (
+                            <span key={i} className="cite" title={c.instrument}>
+                              {c.provision}
+                            </span>
+                          ))}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </Section>
+      )}
+
+      {tab === "events" && (
+        <>
+          <Section title="Record a statutory event" eyebrow="raises its filings immediately">
+            <EventForm companyId={company.id} onUpdate={setContext} />
+          </Section>
+
+          <Section title="Events on file" eyebrow={`${events.length} recorded`}>
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Event</th>
+                    <th>Description</th>
+                    <th>Reference</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {events.map((e) => (
+                    <tr key={e.id}>
+                      <td className="num">{e.eventDate}</td>
+                      <td>
+                        <span className="badge badge-neutral">{e.eventType.replace(/-/g, " ")}</span>
+                      </td>
+                      <td className="muted">{e.description}</td>
+                      <td className="mono faint">{e.referenceId ?? "—"}</td>
+                    </tr>
+                  ))}
+                  {events.length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="empty">
+                        No events recorded.
+                      </td>
+                    </tr>
+                  ) : null}
+                </tbody>
+              </table>
+            </div>
+          </Section>
+        </>
+      )}
+
+      {tab === "advisor" && <AdvisorPanel companyId={company.id} companyName={company.name} />}
+
+      {tab === "drafting" && <DraftingPanel companyId={company.id} />}
+
+      {(tab === "calendar" || tab === "findings") && (snapshot.totalAdditionalFeeInr > 0 || snapshot.totalCompanyPenaltyInr > 0) ? (
+        <div className="note note-warn">
+          <strong>Exposure is two separate amounts.</strong> The additional fee of{" "}
+          {formatInr(snapshot.totalAdditionalFeeInr)} is payable to the Registrar with the belated form under s.403. The
+          penalty of {formatInr(snapshot.totalCompanyPenaltyInr)} on the company and{" "}
+          {formatInr(snapshot.totalOfficerPenaltyInr)} on each officer in default is adjudicated separately under the
+          operative section — paying the fee does not extinguish it.
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+function Section({ title, eyebrow, children }: { title: string; eyebrow?: string; children: React.ReactNode }) {
+  return (
+    <div className="section">
+      <div className="inline" style={{ justifyContent: "space-between", marginBottom: 9 }}>
+        <h2 style={{ margin: 0 }}>{title}</h2>
+        {eyebrow ? <span className="faint" style={{ fontSize: 12 }}>{eyebrow}</span> : null}
+      </div>
+      <div className="card">{children}</div>
+    </div>
+  );
+}
