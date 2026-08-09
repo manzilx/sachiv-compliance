@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildCalendarIcs } from "@/lib/ics";
+import { buildCalendarIcs, buildPortfolioIcs } from "@/lib/ics";
 import { makeCompany } from "@/lib/companies-act/test-fixtures";
 import type { ObligationStatus } from "@/lib/types";
 
@@ -75,6 +75,22 @@ describe("buildCalendarIcs", () => {
       expect(line.length, line.slice(0, 40)).toBeLessThanOrEqual(74);
     }
     expect(ics).toContain("\r\n xxxx"); // a folded continuation exists
+  });
+
+  it("the portfolio feed prefixes summaries with the company name and merges all entries", () => {
+    const other = makeCompany({ id: "co-2", name: "Other Widgets Limited", cin: "U11111MH2020PLC000001" });
+    const ics = buildPortfolioIcs({
+      entries: [
+        { company, statuses: [makeStatus({ id: "a" })] },
+        { company: other, statuses: [makeStatus({ id: "b", companyId: "co-2", title: "File MGT-7" })] }
+      ],
+      asOf: "2026-08-09"
+    });
+    expect(ics.match(/BEGIN:VEVENT/g)).toHaveLength(2);
+    // Folding may split the line, so compare on the unfolded text.
+    const unfolded = ics.replace(/\r\n /g, "");
+    expect(unfolded).toContain("SUMMARY:Test Private Limited: [AOC-4] File AOC-4");
+    expect(unfolded).toContain("SUMMARY:Other Widgets Limited: [AOC-4] File MGT-7");
   });
 
   it("is deterministic for a fixed asOf", () => {

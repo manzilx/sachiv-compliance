@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 
 import { AdvisorPanel } from "@/components/advisor-panel";
+import { BoardPanel } from "@/components/board-panel";
 import { DocumentPanel } from "@/components/document-panel";
 import { DraftingPanel } from "@/components/drafting-panel";
 import { EventForm } from "@/components/event-form";
@@ -22,6 +23,7 @@ type TabId =
   | "findings"
   | "applicability"
   | "meetings"
+  | "board"
   | "registers"
   | "events"
   | "documents"
@@ -39,7 +41,7 @@ export function CompanyWorkspace({ initialContext }: { initialContext: CompanyCo
   const [context, setContext] = useState(initialContext);
   const [tab, setTab] = useState<TabId>("journey");
 
-  const { company, snapshot, meetings, events, registers, directors, documents } = context;
+  const { company, snapshot, meetings, events, registers, directors, kmp, documents } = context;
 
   const adverseFindings = useMemo(() => snapshot.findings.filter((f) => f.severity !== "low"), [snapshot.findings]);
   const confirmations = useMemo(() => snapshot.findings.filter((f) => f.severity === "low"), [snapshot.findings]);
@@ -67,6 +69,7 @@ export function CompanyWorkspace({ initialContext }: { initialContext: CompanyCo
     { id: "findings", label: "Findings", count: adverseFindings.length },
     { id: "applicability", label: "Applicability", count: applicable.length },
     { id: "meetings", label: "Meetings", count: meetings.length },
+    { id: "board", label: "Board", count: directors.filter((d) => !d.cessationDate).length },
     { id: "registers", label: "Registers", count: registers.filter((r) => !r.isMaintained).length },
     { id: "events", label: "Events", count: events.length },
     { id: "documents", label: "Documents", count: documents.length },
@@ -292,6 +295,12 @@ export function CompanyWorkspace({ initialContext }: { initialContext: CompanyCo
             is {company.companyClass === "private" ? "two members" : "5, 15 or 30 members depending on the member count"}{" "}
             (s.103(1)).
           </div>
+        </Section>
+      )}
+
+      {tab === "board" && (
+        <Section title="Board & key managerial personnel" eyebrow={`${directors.filter((d) => !d.cessationDate).length} in office`}>
+          <BoardPanel companyId={company.id} directors={directors} kmp={kmp} onUpdate={setContext} />
         </Section>
       )}
 

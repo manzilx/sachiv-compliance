@@ -16,9 +16,8 @@ const SUGGESTIONS = [
 interface Answer {
   question: string;
   text: string;
-  mode: "live" | "offline";
+  mode: string;
   provider: string;
-  model: string;
 }
 
 export function AdvisorPanel({ companyId, companyName }: { companyId: string; companyName: string }) {
@@ -38,10 +37,33 @@ export function AdvisorPanel({ companyId, companyName }: { companyId: string; co
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ companyId, question: trimmed })
       });
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error ?? "The advisor could not answer.");
-      setAnswers((prev) => [{ question: trimmed, ...payload }, ...prev]);
+      if (!response.ok) {
+        const payload = await response.json().catch(() => null);
+        throw new Error(payload?.error ?? "The advisor could not answer.");
+      }
+
+      const mode = response.headers.get("X-Advisor-Mode") ?? "offline";
+      const provider = response.headers.get("X-Advisor-Provider") ?? "";
+
+      // The newest answer streams in at the top of the list as the model writes it.
+      setAnswers((prev) => [{ question: trimmed, text: "", mode, provider }, ...prev]);
       setQuestion("");
+
+      const reader = response.body?.getReader();
+      if (!reader) throw new Error("The browser could not read the response stream.");
+      const decoder = new TextDecoder();
+      let streamed = "";
+      const update = (value: string) =>
+        setAnswers((prev) => prev.map((a, i) => (i === 0 ? { ...a, text: value } : a)));
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        streamed += decoder.decode(value, { stream: true });
+        update(streamed);
+      }
+      streamed = (streamed + decoder.decode()).trim();
+      if (!streamed) throw new Error("The answer came back empty.");
+      update(streamed);
     } catch (e) {
       setError(e instanceof Error ? e.message : "The advisor could not answer.");
     } finally {

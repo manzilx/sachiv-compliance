@@ -8,6 +8,7 @@ import { randomUUID } from "node:crypto";
 import { db, ensureDatabaseInitialized, logAudit } from "@/lib/db";
 import { buildComplianceSnapshot, recentFinancialYearEnds, type ComplianceSnapshot } from "@/lib/compliance";
 import { todayIso } from "@/lib/companies-act/dates";
+import { nextAction } from "@/lib/guidance";
 import type {
   Company,
   Director,
@@ -275,6 +276,77 @@ export function createDirector(input: Omit<Director, "id">): Director {
     isResidentInIndia: input.isResidentInIndia ? 1 : 0
   });
   return { ...input, id };
+}
+
+export function getDirector(id: string): Director | null {
+  ensureDatabaseInitialized();
+  const row = db.prepare("SELECT * FROM directors WHERE id = ?").get(id) as Row | undefined;
+  return row ? toDirector(row) : null;
+}
+
+/**
+ * Partial update of a director — the fields the Board tab edits: credentials (DSC expiry,
+ * KYC year), designation, residency, and cessation. The identity fields stay put; a wrong
+ * DIN is a delete-and-recreate, not an edit.
+ */
+export function updateDirector(
+  id: string,
+  patch: Partial<Pick<Director, "designation" | "cessationDate" | "isWoman" | "isResidentInIndia" | "dscExpiryDate" | "lastKycFinancialYearEnd">>
+): Director | null {
+  ensureDatabaseInitialized();
+  const existing = getDirector(id);
+  if (!existing) return null;
+
+  const columns: Record<string, string> = {
+    designation: "designation",
+    cessationDate: "cessation_date",
+    isWoman: "is_woman",
+    isResidentInIndia: "is_resident_in_india",
+    dscExpiryDate: "dsc_expiry_date",
+    lastKycFinancialYearEnd: "last_kyc_financial_year_end"
+  };
+  const sets: string[] = [];
+  const params: Record<string, unknown> = { id };
+  for (const [key, column] of Object.entries(columns)) {
+    if (!(key in patch)) continue;
+    const value = patch[key as keyof typeof patch];
+    sets.push(`${column} = @${key}`);
+    params[key] = typeof value === "boolean" ? (value ? 1 : 0) : value;
+  }
+  if (!sets.length) return existing;
+
+  db.prepare(`UPDATE directors SET ${sets.join(", ")} WHERE id = @id`).run(params);
+  logAudit(existing.companyId, "director.updated", `${existing.name}: ${Object.keys(patch).join(", ")}`);
+  return getDirector(id);
+}
+
+export function getKmp(id: string): KeyManagerialPersonnel | null {
+  ensureDatabaseInitialized();
+  const row = db.prepare("SELECT * FROM kmp WHERE id = ?").get(id) as Row | undefined;
+  return row ? toKmp(row) : null;
+}
+
+export function updateKmp(
+  id: string,
+  patch: Partial<Pick<KeyManagerialPersonnel, "role" | "cessationDate" | "membershipNumber">>
+): KeyManagerialPersonnel | null {
+  ensureDatabaseInitialized();
+  const existing = getKmp(id);
+  if (!existing) return null;
+
+  const columns: Record<string, string> = { role: "role", cessationDate: "cessation_date", membershipNumber: "membership_number" };
+  const sets: string[] = [];
+  const params: Record<string, unknown> = { id };
+  for (const [key, column] of Object.entries(columns)) {
+    if (!(key in patch)) continue;
+    sets.push(`${column} = @${key}`);
+    params[key] = patch[key as keyof typeof patch];
+  }
+  if (!sets.length) return existing;
+
+  db.prepare(`UPDATE kmp SET ${sets.join(", ")} WHERE id = @id`).run(params);
+  logAudit(existing.companyId, "kmp.updated", `${existing.name}: ${Object.keys(patch).join(", ")}`);
+  return getKmp(id);
 }
 
 export function createKmp(input: Omit<KeyManagerialPersonnel, "id">): KeyManagerialPersonnel {
@@ -599,6 +671,7 @@ export function getPortfolio(asOf = todayIso()) {
   const companies = listCompanies();
   return companies.map((company) => {
     const context = getCompanyContext(company.id, asOf)!;
+    const action = nextAction(context.snapshot);
     return {
       company,
       healthScore: context.snapshot.healthScore,
@@ -607,7 +680,9 @@ export function getPortfolio(asOf = todayIso()) {
       dueSoonCount: context.snapshot.dueSoon.length,
       criticalFindings: context.snapshot.findings.filter((f) => f.severity === "critical").length,
       totalAdditionalFeeInr: context.snapshot.totalAdditionalFeeInr,
-      totalCompanyPenaltyInr: context.snapshot.totalCompanyPenaltyInr
+      totalCompanyPenaltyInr: context.snapshot.totalCompanyPenaltyInr,
+      /** The one thing to do for this company today — same cascade as the company page. */
+      nextAction: action ? { title: action.title, severity: action.severity } : null
     };
   });
 }

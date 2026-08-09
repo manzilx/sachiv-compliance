@@ -14,13 +14,6 @@ import { buildCompanyFile } from "@/lib/ai/context";
 import type { CompanyContext } from "@/lib/repository";
 import type { ObligationStatus } from "@/lib/types";
 
-export interface AdvisorResult {
-  mode: "live" | "offline";
-  model: string;
-  provider: string;
-  text: string;
-}
-
 type Intent =
   | "attention"
   | "exposure"
@@ -213,23 +206,45 @@ function offlineAnswer(context: CompanyContext, question: string): string {
   }
 }
 
-export async function runAdvisor(input: { context: CompanyContext; question: string }): Promise<AdvisorResult> {
+export interface AdvisorStream {
+  mode: "live" | "offline";
+  model: string;
+  provider: string;
+  /** The answer text, in order. Offline mode yields once; live mode yields per token batch. */
+  chunks: AsyncGenerator<string>;
+}
+
+function engineFallback(context: CompanyContext, question: string, reason: string): string {
+  // Never leave the user with nothing: the rule engine can answer this question itself.
+  return `${offlineAnswer(context, question)}\n\n> **Answered from the rule engine** because ${aiConfig.displayName} did not respond (${reason}). The figures above are the computed ones and are unaffected.`;
+}
+
+/**
+ * Streaming advisor, mirroring the drafting pattern: the answer reaches the screen as the
+ * model writes it, failure before the first token degrades to the rule-engine answer, and
+ * a break mid-answer appends the rule-engine answer under a clearly marked note.
+ */
+export async function runAdvisorStream(input: { context: CompanyContext; question: string }): Promise<AdvisorStream> {
   const { context, question } = input;
+  const meta = { model: aiConfig.chatModel, provider: aiConfig.displayName };
 
   if (!isAiConfigured()) {
     return {
+      ...meta,
       mode: "offline",
-      model: aiConfig.chatModel,
-      provider: aiConfig.displayName,
-      text: offlineAnswer(context, question)
+      chunks: (async function* () {
+        yield offlineAnswer(context, question);
+      })()
     };
   }
 
+  let stream: AsyncIterable<{ choices: { delta?: { content?: string | null } }[] }>;
   try {
     const client = getClient(AI_TIMEOUT_MS.advisor);
-    const response = await client.chat.completions.create({
+    stream = await client.chat.completions.create({
       model: aiConfig.chatModel,
       temperature: 0.2,
+      stream: true,
       messages: [
         { role: "system", content: CS_SYSTEM_PROMPT },
         {
@@ -238,19 +253,39 @@ export async function runAdvisor(input: { context: CompanyContext; question: str
         }
       ]
     });
-
-    const text = response.choices[0]?.message?.content?.trim();
-    if (!text) throw new Error("The model returned an empty response.");
-
-    return { mode: "live", model: aiConfig.chatModel, provider: aiConfig.displayName, text };
   } catch (error) {
-    // Never leave the user with nothing: the rule engine can answer this question itself.
     const reason = error instanceof Error ? error.message : "the model call failed";
     return {
+      ...meta,
       mode: "offline",
-      model: aiConfig.chatModel,
-      provider: aiConfig.displayName,
-      text: `${offlineAnswer(context, question)}\n\n> **Answered from the rule engine** because ${aiConfig.displayName} did not respond (${reason}). The figures above are the computed ones and are unaffected.`
+      chunks: (async function* () {
+        yield engineFallback(context, question, reason);
+      })()
     };
   }
+
+  return {
+    ...meta,
+    mode: "live",
+    chunks: (async function* () {
+      let emittedAnything = false;
+      try {
+        for await (const part of stream) {
+          const delta = part.choices[0]?.delta?.content;
+          if (delta) {
+            emittedAnything = true;
+            yield delta;
+          }
+        }
+        if (!emittedAnything) yield engineFallback(context, question, "the model returned an empty response");
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : "the stream failed";
+        if (emittedAnything) {
+          yield `\n\n---\n\n> **The answer broke off here** (${reason}). The rule engine's own answer follows.\n\n${offlineAnswer(context, question)}`;
+        } else {
+          yield engineFallback(context, question, reason);
+        }
+      }
+    })()
+  };
 }

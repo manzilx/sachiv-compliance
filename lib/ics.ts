@@ -35,50 +35,64 @@ function foldLine(line: string): string {
 
 const compactDate = (isoDate: string) => isoDate.replace(/-/g, "");
 
-export function buildCalendarIcs(input: { company: Company; statuses: ObligationStatus[]; asOf: string }): string {
-  const { company, statuses, asOf } = input;
-  const open = statuses
-    .filter((s) => s.state !== "completed" && s.state !== "not-applicable")
-    .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
-  const stamp = `${compactDate(asOf)}T000000Z`;
+function eventLines(obligation: ObligationStatus, stamp: string, companyPrefix: string): string[] {
+  const summary = `${companyPrefix}${obligation.formCode ? `[${obligation.formCode}] ` : ""}${obligation.title}`;
+  const description = [
+    obligation.description,
+    `Basis: ${obligation.dueDateBasis}`,
+    `Provisions: ${obligation.citations.map((c) => `${c.provision} (${c.instrument})`).join("; ")}`
+  ].join("\n");
 
-  const lines: string[] = [
+  return [
+    "BEGIN:VEVENT",
+    // The obligation id is already unique per company, form and year.
+    `UID:${obligation.id.replace(/[^a-zA-Z0-9:_-]/g, "-")}@sachiv`,
+    `DTSTAMP:${stamp}`,
+    `DTSTART;VALUE=DATE:${compactDate(obligation.dueDate)}`,
+    // All-day events end the following day, exclusive.
+    `DTEND;VALUE=DATE:${compactDate(addDays(obligation.dueDate, 1))}`,
+    `SUMMARY:${escapeIcsText(summary)}`,
+    `DESCRIPTION:${escapeIcsText(description)}`,
+    `CATEGORIES:${escapeIcsText(obligation.severity.toUpperCase())}`,
+    "BEGIN:VALARM",
+    "ACTION:DISPLAY",
+    `DESCRIPTION:${escapeIcsText(`Due in 7 days: ${summary}`)}`,
+    "TRIGGER:-P7D",
+    "END:VALARM",
+    "END:VEVENT"
+  ];
+}
+
+function calendar(name: string, body: string[]): string {
+  const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
     "PRODID:-//Sachiv//Statutory Compliance//EN",
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
-    `X-WR-CALNAME:${escapeIcsText(`Statutory calendar — ${company.name}`)}`
+    `X-WR-CALNAME:${escapeIcsText(name)}`,
+    ...body,
+    "END:VCALENDAR"
   ];
-
-  for (const obligation of open) {
-    const summary = `${obligation.formCode ? `[${obligation.formCode}] ` : ""}${obligation.title}`;
-    const description = [
-      obligation.description,
-      `Basis: ${obligation.dueDateBasis}`,
-      `Provisions: ${obligation.citations.map((c) => `${c.provision} (${c.instrument})`).join("; ")}`
-    ].join("\n");
-
-    lines.push(
-      "BEGIN:VEVENT",
-      // The obligation id is already unique per company, form and year.
-      `UID:${obligation.id.replace(/[^a-zA-Z0-9:_-]/g, "-")}@sachiv`,
-      `DTSTAMP:${stamp}`,
-      `DTSTART;VALUE=DATE:${compactDate(obligation.dueDate)}`,
-      // All-day events end the following day, exclusive.
-      `DTEND;VALUE=DATE:${compactDate(addDays(obligation.dueDate, 1))}`,
-      `SUMMARY:${escapeIcsText(summary)}`,
-      `DESCRIPTION:${escapeIcsText(description)}`,
-      `CATEGORIES:${escapeIcsText(obligation.severity.toUpperCase())}`,
-      "BEGIN:VALARM",
-      "ACTION:DISPLAY",
-      `DESCRIPTION:${escapeIcsText(`Due in 7 days: ${summary}`)}`,
-      "TRIGGER:-P7D",
-      "END:VALARM",
-      "END:VEVENT"
-    );
-  }
-
-  lines.push("END:VCALENDAR");
   return lines.map(foldLine).join("\r\n") + "\r\n";
+}
+
+const openOf = (statuses: ObligationStatus[]) =>
+  statuses.filter((s) => s.state !== "completed" && s.state !== "not-applicable").sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+
+export function buildCalendarIcs(input: { company: Company; statuses: ObligationStatus[]; asOf: string }): string {
+  const stamp = `${compactDate(input.asOf)}T000000Z`;
+  return calendar(
+    `Statutory calendar — ${input.company.name}`,
+    openOf(input.statuses).flatMap((o) => eventLines(o, stamp, ""))
+  );
+}
+
+/** One feed for the whole practice — every company's open due dates, summaries prefixed with the company name. */
+export function buildPortfolioIcs(input: { entries: { company: Company; statuses: ObligationStatus[] }[]; asOf: string }): string {
+  const stamp = `${compactDate(input.asOf)}T000000Z`;
+  return calendar(
+    "Statutory calendar — all companies",
+    input.entries.flatMap((entry) => openOf(entry.statuses).flatMap((o) => eventLines(o, stamp, `${entry.company.name}: `)))
+  );
 }

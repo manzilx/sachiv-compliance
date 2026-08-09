@@ -114,6 +114,33 @@ export const directorInputSchema = z.object({
   lastKycFinancialYearEnd: isoDate.nullable().default(null)
 });
 
+export const directorPatchSchema = z
+  .object({
+    designation: z.enum([
+      "director",
+      "managing-director",
+      "whole-time-director",
+      "independent-director",
+      "nominee-director",
+      "additional-director",
+      "alternate-director"
+    ]),
+    cessationDate: isoDate.nullable(),
+    isWoman: z.boolean(),
+    isResidentInIndia: z.boolean(),
+    dscExpiryDate: isoDate.nullable(),
+    lastKycFinancialYearEnd: isoDate.nullable()
+  })
+  .partial();
+
+export const kmpPatchSchema = z
+  .object({
+    role: z.enum(["managing-director", "ceo", "manager", "company-secretary", "cfo", "whole-time-director"]),
+    cessationDate: isoDate.nullable(),
+    membershipNumber: z.string().nullable()
+  })
+  .partial();
+
 export const kmpInputSchema = z.object({
   name: z.string().min(2),
   role: z.enum(["managing-director", "ceo", "manager", "company-secretary", "cfo", "whole-time-director"]),

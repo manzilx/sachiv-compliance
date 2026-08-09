@@ -27,9 +27,14 @@ export default function PortfolioPage() {
       <div className="page-head">
         <div className="inline" style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
           <h1>Portfolio</h1>
-          <Link href="/companies/new" className="button-link">
-            + New company
-          </Link>
+          <div className="inline">
+            <a className="linklike" href="/api/calendar.ics" title="Every open due date across all companies, with 7-day reminders">
+              Export all calendars (.ics)
+            </a>
+            <Link href="/companies/new" className="button-link">
+              + New company
+            </Link>
+          </div>
         </div>
         <p className="subtitle">
           Statutory position of every company on the books as at <strong>{asOf}</strong>. Every date and figure below is
@@ -86,6 +91,7 @@ export default function PortfolioPage() {
                     <th className="right">Due 30d</th>
                     <th className="right">Findings</th>
                     <th className="right">Exposure</th>
+                    <th>Start here</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -129,6 +135,15 @@ export default function PortfolioPage() {
                           </span>
                         ) : (
                           <span className="faint">—</span>
+                        )}
+                      </td>
+                      <td style={{ maxWidth: 260 }}>
+                        {row.nextAction ? (
+                          <span className="portfolio-action" data-severity={row.nextAction.severity}>
+                            {row.nextAction.title}
+                          </span>
+                        ) : (
+                          <span className="faint">all clear</span>
                         )}
                       </td>
                     </tr>
