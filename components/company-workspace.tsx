@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 
 import { AdvisorPanel } from "@/components/advisor-panel";
+import { DocumentPanel } from "@/components/document-panel";
 import { DraftingPanel } from "@/components/drafting-panel";
 import { EventForm } from "@/components/event-form";
 import { JourneyRail } from "@/components/journey-rail";
@@ -15,7 +16,17 @@ import { nextAction } from "@/lib/guidance";
 import type { CompanyContext } from "@/lib/repository";
 import type { ObligationSeverity } from "@/lib/types";
 
-type TabId = "journey" | "calendar" | "findings" | "applicability" | "meetings" | "registers" | "events" | "advisor" | "drafting";
+type TabId =
+  | "journey"
+  | "calendar"
+  | "findings"
+  | "applicability"
+  | "meetings"
+  | "registers"
+  | "events"
+  | "documents"
+  | "advisor"
+  | "drafting";
 
 const severityClass: Record<ObligationSeverity, string> = {
   critical: "badge badge-critical",
@@ -28,7 +39,7 @@ export function CompanyWorkspace({ initialContext }: { initialContext: CompanyCo
   const [context, setContext] = useState(initialContext);
   const [tab, setTab] = useState<TabId>("journey");
 
-  const { company, snapshot, meetings, events, registers, directors } = context;
+  const { company, snapshot, meetings, events, registers, directors, documents } = context;
 
   const adverseFindings = useMemo(() => snapshot.findings.filter((f) => f.severity !== "low"), [snapshot.findings]);
   const confirmations = useMemo(() => snapshot.findings.filter((f) => f.severity === "low"), [snapshot.findings]);
@@ -38,6 +49,18 @@ export function CompanyWorkspace({ initialContext }: { initialContext: CompanyCo
   const action = useMemo(() => nextAction(snapshot), [snapshot]);
   const journey = useMemo(() => buildJourney(snapshot), [snapshot]);
 
+  const openObligations = useMemo(
+    () => snapshot.statuses.filter((s) => s.state !== "completed" && s.state !== "not-applicable"),
+    [snapshot.statuses]
+  );
+  const evidenceCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const document of documents) {
+      if (document.obligationId) counts.set(document.obligationId, (counts.get(document.obligationId) ?? 0) + 1);
+    }
+    return counts;
+  }, [documents]);
+
   const tabs: { id: TabId; label: string; count?: number }[] = [
     { id: "journey", label: "Journey" },
     { id: "calendar", label: "Calendar", count: snapshot.overdue.length + snapshot.dueSoon.length },
@@ -46,6 +69,7 @@ export function CompanyWorkspace({ initialContext }: { initialContext: CompanyCo
     { id: "meetings", label: "Meetings", count: meetings.length },
     { id: "registers", label: "Registers", count: registers.filter((r) => !r.isMaintained).length },
     { id: "events", label: "Events", count: events.length },
+    { id: "documents", label: "Documents", count: documents.length },
     { id: "advisor", label: "Advisor" },
     { id: "drafting", label: "Drafting" }
   ];
@@ -73,7 +97,7 @@ export function CompanyWorkspace({ initialContext }: { initialContext: CompanyCo
         <>
           <Section title="Overdue" eyebrow={`${snapshot.overdue.length} item(s)`}>
             {snapshot.overdue.length ? (
-              snapshot.overdue.map((o) => <ObligationRow key={o.id} obligation={o} companyId={company.id} onUpdate={setContext} />)
+              snapshot.overdue.map((o) => <ObligationRow key={o.id} obligation={o} companyId={company.id} onUpdate={setContext} evidenceCount={evidenceCounts.get(o.id) ?? 0} />)
             ) : (
               <div className="empty">Nothing is overdue.</div>
             )}
@@ -81,7 +105,7 @@ export function CompanyWorkspace({ initialContext }: { initialContext: CompanyCo
 
           <Section title="Due within 30 days" eyebrow={`${snapshot.dueSoon.length} item(s)`}>
             {snapshot.dueSoon.length ? (
-              snapshot.dueSoon.map((o) => <ObligationRow key={o.id} obligation={o} companyId={company.id} onUpdate={setContext} />)
+              snapshot.dueSoon.map((o) => <ObligationRow key={o.id} obligation={o} companyId={company.id} onUpdate={setContext} evidenceCount={evidenceCounts.get(o.id) ?? 0} />)
             ) : (
               <div className="empty">Nothing falls due in the next 30 days.</div>
             )}
@@ -89,7 +113,7 @@ export function CompanyWorkspace({ initialContext }: { initialContext: CompanyCo
 
           <Section title="Upcoming" eyebrow={`${snapshot.upcoming.length} item(s)`}>
             {snapshot.upcoming.length ? (
-              snapshot.upcoming.map((o) => <ObligationRow key={o.id} obligation={o} companyId={company.id} onUpdate={setContext} />)
+              snapshot.upcoming.map((o) => <ObligationRow key={o.id} obligation={o} companyId={company.id} onUpdate={setContext} evidenceCount={evidenceCounts.get(o.id) ?? 0} />)
             ) : (
               <div className="empty">Nothing further in the calendar window.</div>
             )}
@@ -359,6 +383,12 @@ export function CompanyWorkspace({ initialContext }: { initialContext: CompanyCo
             </div>
           </Section>
         </>
+      )}
+
+      {tab === "documents" && (
+        <Section title="Documents" eyebrow={`${documents.length} on file`}>
+          <DocumentPanel companyId={company.id} documents={documents} openObligations={openObligations} onUpdate={setContext} />
+        </Section>
       )}
 
       {tab === "advisor" && <AdvisorPanel companyId={company.id} companyName={company.name} />}

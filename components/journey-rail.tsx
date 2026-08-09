@@ -14,7 +14,7 @@ export function JourneyRail({ phases }: { phases: JourneyPhase[] }) {
         const complete = phase.applicableCount > 0 && phase.doneCount === phase.applicableCount;
         const idle = phase.applicableCount === 0;
         return (
-          <div key={phase.key} className="journey-phase" data-state={idle ? "idle" : complete ? "complete" : phase.blockers.length ? "blocked" : "open"}>
+          <div key={phase.key} className="journey-phase" data-state={idle ? "idle" : phase.blockers.length ? "blocked" : complete ? "complete" : "open"}>
             <div className="journey-marker">
               <span className="journey-index">{index + 1}</span>
               {index < phases.length - 1 ? <span className="journey-line" /> : null}

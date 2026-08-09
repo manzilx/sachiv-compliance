@@ -208,6 +208,92 @@ export interface Filing {
   notes: string;
 }
 
+/* ------------------------------------------------------------------ */
+/* Documents — evidence behind the filings.                            */
+/* ------------------------------------------------------------------ */
+
+/** The CS document taxonomy the classifier maps into. */
+export type DocumentType =
+  | "board-resolution"
+  | "minutes"
+  | "meeting-notice"
+  | "mca-challan"
+  | "eform-acknowledgement"
+  | "financial-statements"
+  | "auditors-report"
+  | "secretarial-audit-report"
+  | "boards-report"
+  | "share-certificate"
+  | "charge-document"
+  | "register-extract"
+  | "director-declaration"
+  | "certificate-of-incorporation"
+  | "other";
+
+export type DocumentStatus = "stored" | "classified" | "applied";
+
+/**
+ * One action the classifier may PROPOSE from a document. Nothing is ever applied
+ * automatically — the proposal renders with the exact fields it would write and the user
+ * clicks Apply. A guessed SRN in the register is worse than no proposal, so every field
+ * the model was not certain of is null.
+ */
+export type DocumentProposal =
+  | {
+      kind: "mark-filing-filed";
+      /** The open obligation the acknowledgement matches, from THIS company's calendar. */
+      obligationId: string;
+      filedDate: string | null;
+      srn: string | null;
+      reason: string;
+    }
+  | {
+      kind: "record-event";
+      eventType: StatutoryEventType;
+      eventDate: string | null;
+      description: string;
+      amountInr: number | null;
+      reason: string;
+    }
+  | {
+      kind: "record-meeting";
+      meetingType: "board" | "agm" | "egm";
+      meetingDate: string | null;
+      attendeeCount: number | null;
+      reason: string;
+    }
+  | { kind: "none"; reason: string };
+
+export interface DocumentClassification {
+  documentType: DocumentType;
+  /** 0–1, the model's own stated confidence — display only, never a gate. */
+  confidence: number;
+  summary: string;
+  proposal: DocumentProposal;
+}
+
+/**
+ * Client-facing document record. The storage path is deliberately NOT here — downloads go
+ * through a dedicated route, so the filesystem layout never reaches the browser.
+ */
+export interface DocumentRecord {
+  id: string;
+  companyId: string;
+  /** Obligation this document evidences, where attached. */
+  obligationId: string | null;
+  eventId: string | null;
+  originalName: string;
+  mimeType: string;
+  sizeBytes: number;
+  documentType: DocumentType;
+  status: DocumentStatus;
+  /** Present when extraction had a problem worth telling the user about. */
+  extractionWarning: string | null;
+  classification: DocumentClassification | null;
+  uploadedAt: string;
+  notes: string;
+}
+
 /** Statutory registers under s.85/88/170/186/187/189 and the SH/BEN rules. */
 export interface RegisterRecord {
   id: string;

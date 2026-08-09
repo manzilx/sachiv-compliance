@@ -22,7 +22,9 @@ export function isAiConfigured(): boolean {
  */
 export const AI_TIMEOUT_MS = {
   advisor: 90_000,
-  drafting: 150_000
+  drafting: 150_000,
+  /** Classification returns a small JSON object, so it gets a tighter ceiling. */
+  classify: 60_000
 } as const;
 
 export function getClient(timeoutMs: number): OpenAI {

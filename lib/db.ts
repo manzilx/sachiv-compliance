@@ -3,7 +3,9 @@ import { dirname, isAbsolute, join } from "node:path";
 
 import Database from "better-sqlite3";
 
-const configured = process.env.SACHIV_DB_PATH?.trim() || "./data/sachiv.sqlite";
+import { dataDir } from "@/lib/storage-paths";
+
+const configured = process.env.SACHIV_DB_PATH?.trim() || join(dataDir, "sachiv.sqlite");
 export const dbPath = isAbsolute(configured) ? configured : join(process.cwd(), configured);
 
 mkdirSync(dirname(dbPath), { recursive: true });
@@ -136,6 +138,26 @@ CREATE TABLE IF NOT EXISTS audit_log (
   detail TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS documents (
+  id TEXT PRIMARY KEY,
+  company_id TEXT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+  obligation_id TEXT,
+  event_id TEXT REFERENCES statutory_events(id) ON DELETE SET NULL,
+  original_name TEXT NOT NULL,
+  mime_type TEXT NOT NULL DEFAULT '',
+  storage_path TEXT NOT NULL,
+  size_bytes INTEGER NOT NULL DEFAULT 0,
+  document_type TEXT NOT NULL DEFAULT 'other',
+  status TEXT NOT NULL DEFAULT 'stored',
+  extracted_text TEXT NOT NULL DEFAULT '',
+  extraction_warning TEXT,
+  classification_json TEXT,
+  uploaded_at TEXT NOT NULL,
+  notes TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_documents_company ON documents(company_id, uploaded_at);
+CREATE INDEX IF NOT EXISTS idx_documents_obligation ON documents(obligation_id) WHERE obligation_id IS NOT NULL;
 `;
 
 export function ensureDatabaseInitialized() {

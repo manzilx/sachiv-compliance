@@ -19,11 +19,14 @@ const stateBadge: Record<string, string> = {
 export function ObligationRow({
   obligation,
   companyId,
-  onUpdate
+  onUpdate,
+  evidenceCount = 0
 }: {
   obligation: ObligationStatus;
   companyId: string;
   onUpdate: (context: CompanyContext) => void;
+  /** Documents attached to this obligation — shown so evidence gaps are visible at a glance. */
+  evidenceCount?: number;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -74,6 +77,11 @@ export function ObligationRow({
                 ? "filed"
                 : `${obligation.daysRemaining} days`}
           </span>
+          {evidenceCount > 0 ? (
+            <span className="badge badge-neutral" title="Documents attached as evidence">
+              {evidenceCount} doc{evidenceCount === 1 ? "" : "s"}
+            </span>
+          ) : null}
         </div>
 
         <div className="ob-meta">

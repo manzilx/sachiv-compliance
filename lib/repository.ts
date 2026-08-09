@@ -11,6 +11,8 @@ import { todayIso } from "@/lib/companies-act/dates";
 import type {
   Company,
   Director,
+  DocumentClassification,
+  DocumentRecord,
   Filing,
   KeyManagerialPersonnel,
   Meeting,
@@ -417,6 +419,132 @@ export function upsertRegister(input: Omit<RegisterRecord, "id"> & { id?: string
   return { ...input, id };
 }
 
+/* ------------------------------ documents ------------------------------ */
+
+/**
+ * The storage path deliberately stays out of the client-facing record — downloads go
+ * through their own route, so the filesystem layout never reaches the browser.
+ */
+function toDocument(r: Row): DocumentRecord {
+  let classification: DocumentClassification | null = null;
+  if (r.classification_json) {
+    try {
+      classification = JSON.parse(String(r.classification_json)) as DocumentClassification;
+    } catch {
+      classification = null;
+    }
+  }
+  return {
+    id: String(r.id),
+    companyId: String(r.company_id),
+    obligationId: (r.obligation_id as string) ?? null,
+    eventId: (r.event_id as string) ?? null,
+    originalName: String(r.original_name),
+    mimeType: String(r.mime_type ?? ""),
+    sizeBytes: num(r.size_bytes),
+    documentType: r.document_type as DocumentRecord["documentType"],
+    status: r.status as DocumentRecord["status"],
+    extractionWarning: (r.extraction_warning as string) ?? null,
+    classification,
+    uploadedAt: String(r.uploaded_at),
+    notes: String(r.notes ?? "")
+  };
+}
+
+/** Minted BEFORE the file is written, so the row and the path can never disagree. */
+export function newDocumentId(): string {
+  return `doc-${randomUUID().slice(0, 8)}`;
+}
+
+export function insertDocument(input: {
+  id: string;
+  companyId: string;
+  obligationId: string | null;
+  eventId: string | null;
+  originalName: string;
+  mimeType: string;
+  storagePath: string;
+  sizeBytes: number;
+  documentType: DocumentRecord["documentType"];
+  status: DocumentRecord["status"];
+  extractedText: string;
+  extractionWarning: string | null;
+  classification: DocumentClassification | null;
+  notes?: string;
+}): DocumentRecord {
+  ensureDatabaseInitialized();
+  db.prepare(
+    `INSERT INTO documents (id, company_id, obligation_id, event_id, original_name, mime_type, storage_path,
+       size_bytes, document_type, status, extracted_text, extraction_warning, classification_json, uploaded_at, notes)
+     VALUES (@id, @companyId, @obligationId, @eventId, @originalName, @mimeType, @storagePath,
+       @sizeBytes, @documentType, @status, @extractedText, @extractionWarning, @classificationJson, @uploadedAt, @notes)`
+  ).run({
+    ...input,
+    classificationJson: input.classification ? JSON.stringify(input.classification) : null,
+    uploadedAt: new Date().toISOString(),
+    notes: input.notes ?? ""
+  });
+  logAudit(input.companyId, "document.uploaded", `${input.originalName} (${input.documentType})`);
+  return getDocument(input.id)!;
+}
+
+export function listDocuments(companyId: string): DocumentRecord[] {
+  ensureDatabaseInitialized();
+  return (
+    db.prepare("SELECT * FROM documents WHERE company_id = ? ORDER BY uploaded_at DESC").all(companyId) as Row[]
+  ).map(toDocument);
+}
+
+export function getDocument(id: string): DocumentRecord | null {
+  ensureDatabaseInitialized();
+  const row = db.prepare("SELECT * FROM documents WHERE id = ?").get(id) as Row | undefined;
+  return row ? toDocument(row) : null;
+}
+
+/** Server-side only — the one reader of storage_path, for the download route. */
+export function getDocumentStoragePath(id: string): { storagePath: string; originalName: string; mimeType: string } | null {
+  ensureDatabaseInitialized();
+  const row = db.prepare("SELECT storage_path, original_name, mime_type FROM documents WHERE id = ?").get(id) as
+    | Row
+    | undefined;
+  return row
+    ? { storagePath: String(row.storage_path), originalName: String(row.original_name), mimeType: String(row.mime_type ?? "") }
+    : null;
+}
+
+export function attachDocument(id: string, target: { obligationId?: string | null; eventId?: string | null }): DocumentRecord | null {
+  ensureDatabaseInitialized();
+  const existing = getDocument(id);
+  if (!existing) return null;
+  db.prepare("UPDATE documents SET obligation_id = @obligationId, event_id = @eventId WHERE id = @id").run({
+    id,
+    obligationId: target.obligationId !== undefined ? target.obligationId : existing.obligationId,
+    eventId: target.eventId !== undefined ? target.eventId : existing.eventId
+  });
+  return getDocument(id);
+}
+
+export function markDocumentApplied(id: string): DocumentRecord | null {
+  ensureDatabaseInitialized();
+  const existing = getDocument(id);
+  if (!existing) return null;
+  db.prepare("UPDATE documents SET status = 'applied' WHERE id = ?").run(id);
+  logAudit(existing.companyId, "document.applied", `${existing.originalName}: ${existing.classification?.proposal.kind ?? "?"}`);
+  return getDocument(id);
+}
+
+/** Removes the row and returns the storage path so the route can unlink the file. */
+export function deleteDocument(id: string): { storagePath: string } | null {
+  ensureDatabaseInitialized();
+  const row = db.prepare("SELECT company_id, original_name, storage_path FROM documents WHERE id = ?").get(id) as
+    | Row
+    | undefined;
+  if (!row) return null;
+  db.prepare("DELETE FROM documents WHERE id = ?").run(id);
+  logAudit(String(row.company_id), "document.deleted", String(row.original_name));
+  return { storagePath: String(row.storage_path) };
+}
+
 /* ------------------------------ composite reads ------------------------------ */
 
 export interface CompanyContext {
@@ -427,6 +555,7 @@ export interface CompanyContext {
   events: StatutoryEvent[];
   filings: Filing[];
   registers: RegisterRecord[];
+  documents: DocumentRecord[];
   snapshot: ComplianceSnapshot;
 }
 
@@ -450,7 +579,17 @@ export function getCompanyContext(companyId: string, asOf = todayIso()): Company
     asOf
   });
 
-  return { company, directors: listDirectors(companyId), kmp: listKmp(companyId), meetings, events, filings, registers, snapshot };
+  return {
+    company,
+    directors: listDirectors(companyId),
+    kmp: listKmp(companyId),
+    meetings,
+    events,
+    filings,
+    registers,
+    documents: listDocuments(companyId),
+    snapshot
+  };
 }
 
 /** Portfolio roll-up for the dashboard. */
