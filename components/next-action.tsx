@@ -7,7 +7,16 @@
 
 import type { NextAction } from "@/lib/guidance";
 
-export function NextActionPanel({ action, onOpenCalendar }: { action: NextAction | null; onOpenCalendar: () => void }) {
+export function NextActionPanel({
+  action,
+  completedSteps = [],
+  onOpenCalendar
+}: {
+  action: NextAction | null;
+  /** Ticked step indices from the winning obligation's playbook checklist. */
+  completedSteps?: number[];
+  onOpenCalendar: () => void;
+}) {
   if (!action) {
     return (
       <div className="na-panel" data-severity="none">
@@ -29,7 +38,9 @@ export function NextActionPanel({ action, onOpenCalendar }: { action: NextAction
       {action.steps.length > 0 ? (
         <ol className="na-steps">
           {action.steps.map((step, i) => (
-            <li key={i}>{step}</li>
+            <li key={i} data-done={completedSteps.includes(i)}>
+              {step}
+            </li>
           ))}
         </ol>
       ) : null}

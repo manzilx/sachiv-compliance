@@ -79,7 +79,11 @@ export function CompanyWorkspace({ initialContext }: { initialContext: CompanyCo
 
   return (
     <>
-      <NextActionPanel action={action} onOpenCalendar={() => setTab("calendar")} />
+      <NextActionPanel
+        action={action}
+        completedSteps={action?.obligationId ? context.playbookProgress[action.obligationId] ?? [] : []}
+        onOpenCalendar={() => setTab("calendar")}
+      />
 
       <div className="tabs">
         {tabs.map((t) => (
@@ -105,7 +109,7 @@ export function CompanyWorkspace({ initialContext }: { initialContext: CompanyCo
           </div>
           <Section title="Overdue" eyebrow={`${snapshot.overdue.length} item(s)`}>
             {snapshot.overdue.length ? (
-              snapshot.overdue.map((o) => <ObligationRow key={o.id} obligation={o} companyId={company.id} onUpdate={setContext} evidenceCount={evidenceCounts.get(o.id) ?? 0} />)
+              snapshot.overdue.map((o) => <ObligationRow key={o.id} obligation={o} companyId={company.id} onUpdate={setContext} evidenceCount={evidenceCounts.get(o.id) ?? 0} completedSteps={context.playbookProgress[o.id] ?? []} />)
             ) : (
               <div className="empty">Nothing is overdue.</div>
             )}
@@ -113,7 +117,7 @@ export function CompanyWorkspace({ initialContext }: { initialContext: CompanyCo
 
           <Section title="Due within 30 days" eyebrow={`${snapshot.dueSoon.length} item(s)`}>
             {snapshot.dueSoon.length ? (
-              snapshot.dueSoon.map((o) => <ObligationRow key={o.id} obligation={o} companyId={company.id} onUpdate={setContext} evidenceCount={evidenceCounts.get(o.id) ?? 0} />)
+              snapshot.dueSoon.map((o) => <ObligationRow key={o.id} obligation={o} companyId={company.id} onUpdate={setContext} evidenceCount={evidenceCounts.get(o.id) ?? 0} completedSteps={context.playbookProgress[o.id] ?? []} />)
             ) : (
               <div className="empty">Nothing falls due in the next 30 days.</div>
             )}
@@ -121,7 +125,7 @@ export function CompanyWorkspace({ initialContext }: { initialContext: CompanyCo
 
           <Section title="Upcoming" eyebrow={`${snapshot.upcoming.length} item(s)`}>
             {snapshot.upcoming.length ? (
-              snapshot.upcoming.map((o) => <ObligationRow key={o.id} obligation={o} companyId={company.id} onUpdate={setContext} evidenceCount={evidenceCounts.get(o.id) ?? 0} />)
+              snapshot.upcoming.map((o) => <ObligationRow key={o.id} obligation={o} companyId={company.id} onUpdate={setContext} evidenceCount={evidenceCounts.get(o.id) ?? 0} completedSteps={context.playbookProgress[o.id] ?? []} />)
             ) : (
               <div className="empty">Nothing further in the calendar window.</div>
             )}

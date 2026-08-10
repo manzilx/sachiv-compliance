@@ -139,6 +139,15 @@ CREATE TABLE IF NOT EXISTS audit_log (
   created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS playbook_progress (
+  id TEXT PRIMARY KEY,
+  company_id TEXT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+  obligation_id TEXT NOT NULL,
+  step_index INTEGER NOT NULL,
+  completed_at TEXT NOT NULL,
+  UNIQUE (obligation_id, step_index)
+);
+
 CREATE TABLE IF NOT EXISTS documents (
   id TEXT PRIMARY KEY,
   company_id TEXT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,

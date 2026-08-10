@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { buildAnnualObligations } from "@/lib/companies-act/annual-calendar";
 import { buildEventObligations } from "@/lib/companies-act/event-obligations";
-import { getPlaybook, PLAYBOOK_KEYS } from "@/lib/companies-act/playbook";
+import { getPlaybook, PLAYBOOK_KEYS, playbookStepProgress } from "@/lib/companies-act/playbook";
 import { makeCompany, makeEvent } from "@/lib/companies-act/test-fixtures";
 
 /** The recurring forms and duties the plan commits to covering. */
@@ -58,6 +58,23 @@ describe("playbook coverage", () => {
     expect(getPlaybook("NO-SUCH-FORM")).toBeNull();
     expect(getPlaybook(null)).toBeNull();
     expect(getPlaybook(undefined)).toBeNull();
+  });
+
+  it("step progress clamps stale indices from an edited playbook", () => {
+    const playbook = getPlaybook("CHG-1")!;
+    const total = playbook.steps.length;
+    // Ticks recorded against a longer, older version of the method must not count.
+    const progress = playbookStepProgress(playbook, [0, 1, total + 5, -1, 0.5 as unknown as number]);
+    expect(progress.doneCount).toBe(2);
+    expect(progress.totalSteps).toBe(total);
+    expect(progress.done.has(total + 5)).toBe(false);
+    expect(progress.pct).toBe(Math.round((2 / total) * 100));
+  });
+
+  it("full completion reads 100%", () => {
+    const playbook = getPlaybook("ADT-1")!;
+    const all = playbook.steps.map((_, i) => i);
+    expect(playbookStepProgress(playbook, all).pct).toBe(100);
   });
 
   it("every playbook is structurally complete", () => {

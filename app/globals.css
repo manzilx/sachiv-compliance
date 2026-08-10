@@ -1132,3 +1132,33 @@ label {
 .portfolio-action[data-severity="high"] {
   border-left-color: var(--high);
 }
+
+/* ---------------- Playbook checklist ---------------- */
+
+.guide-progress {
+  margin-left: 6px;
+  font-size: 10px;
+  font-weight: 700;
+  background: var(--surface);
+  border-radius: 999px;
+  padding: 1px 6px;
+}
+.guide-progress[data-complete="true"] {
+  color: var(--good);
+}
+.guide-step-tick {
+  margin-right: 7px;
+  vertical-align: -2px;
+  accent-color: var(--good);
+}
+.guide-steps li[data-done="true"] > strong,
+.guide-steps li[data-done="true"] {
+  color: var(--text-faint);
+}
+.guide-steps li[data-done="true"] > strong {
+  text-decoration: line-through;
+}
+.na-steps li[data-done="true"] {
+  color: var(--text-faint);
+  text-decoration: line-through;
+}

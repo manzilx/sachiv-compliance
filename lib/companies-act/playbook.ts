@@ -817,3 +817,23 @@ export function getPlaybook(guidanceKey: string | null | undefined): ObligationP
   const entry = PLAYBOOKS[guidanceKey];
   return entry ? { key: guidanceKey, ...entry } : null;
 }
+
+/**
+ * Fold recorded step ticks onto a playbook. Ticks are stored by step index, and a playbook
+ * edit can shorten the method — indices past the current step count are DROPPED from both
+ * the count and the returned set, so a stale tick can neither inflate the percentage nor
+ * mark a step that no longer exists.
+ */
+export function playbookStepProgress(
+  playbook: ObligationPlaybook,
+  completedStepIndices: number[]
+): { done: Set<number>; doneCount: number; totalSteps: number; pct: number } {
+  const total = playbook.steps.length;
+  const done = new Set(completedStepIndices.filter((i) => Number.isInteger(i) && i >= 0 && i < total));
+  return {
+    done,
+    doneCount: done.size,
+    totalSteps: total,
+    pct: total === 0 ? 0 : Math.round((done.size / total) * 100)
+  };
+}

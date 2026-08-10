@@ -491,6 +491,50 @@ export function upsertRegister(input: Omit<RegisterRecord, "id"> & { id?: string
   return { ...input, id };
 }
 
+/* ------------------------------ playbook progress ------------------------------ */
+
+/** Completed method-step indices per obligation, for the whole company in one read. */
+export function listPlaybookProgress(companyId: string): Record<string, number[]> {
+  ensureDatabaseInitialized();
+  const rows = db
+    .prepare("SELECT obligation_id, step_index FROM playbook_progress WHERE company_id = ? ORDER BY step_index")
+    .all(companyId) as Row[];
+  const map: Record<string, number[]> = {};
+  for (const row of rows) {
+    const key = String(row.obligation_id);
+    (map[key] ??= []).push(Number(row.step_index));
+  }
+  return map;
+}
+
+export function togglePlaybookStep(input: {
+  companyId: string;
+  obligationId: string;
+  stepIndex: number;
+  done: boolean;
+}): void {
+  ensureDatabaseInitialized();
+  if (input.done) {
+    db.prepare(
+      `INSERT INTO playbook_progress (id, company_id, obligation_id, step_index, completed_at)
+       VALUES (@id, @companyId, @obligationId, @stepIndex, @completedAt)
+       ON CONFLICT(obligation_id, step_index) DO NOTHING`
+    ).run({
+      id: `pbp-${randomUUID().slice(0, 8)}`,
+      companyId: input.companyId,
+      obligationId: input.obligationId,
+      stepIndex: input.stepIndex,
+      completedAt: new Date().toISOString()
+    });
+  } else {
+    db.prepare("DELETE FROM playbook_progress WHERE obligation_id = ? AND step_index = ?").run(
+      input.obligationId,
+      input.stepIndex
+    );
+  }
+  logAudit(input.companyId, "playbook.step", `${input.obligationId} step ${input.stepIndex + 1} ${input.done ? "done" : "reopened"}`);
+}
+
 /* ------------------------------ documents ------------------------------ */
 
 /**
@@ -628,6 +672,8 @@ export interface CompanyContext {
   filings: Filing[];
   registers: RegisterRecord[];
   documents: DocumentRecord[];
+  /** Completed playbook-step indices per obligation id. */
+  playbookProgress: Record<string, number[]>;
   snapshot: ComplianceSnapshot;
 }
 
@@ -662,6 +708,7 @@ export function getCompanyContext(companyId: string, asOf = todayIso()): Company
     filings,
     registers,
     documents: listDocuments(companyId),
+    playbookProgress: listPlaybookProgress(companyId),
     snapshot
   };
 }

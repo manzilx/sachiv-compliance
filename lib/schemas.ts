@@ -166,6 +166,13 @@ export const onboardInputSchema = z.object({
   onboardedOn: isoDate
 });
 
+export const playbookStepSchema = z.object({
+  obligationId: z.string().min(1),
+  /** Zero-based index into the playbook's steps. */
+  stepIndex: z.number().int().nonnegative(),
+  done: z.boolean()
+});
+
 export const advisorSchema = z.object({
   companyId: z.string().min(1),
   question: z.string().min(3, "Ask a question of at least a few words")

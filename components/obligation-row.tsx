@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { formatInr } from "@/lib/companies-act/classification";
 import { todayIso } from "@/lib/companies-act/dates";
-import { getPlaybook } from "@/lib/companies-act/playbook";
+import { getPlaybook, playbookStepProgress } from "@/lib/companies-act/playbook";
 import type { CompanyContext } from "@/lib/repository";
 import type { ObligationStatus } from "@/lib/types";
 
@@ -20,13 +20,16 @@ export function ObligationRow({
   obligation,
   companyId,
   onUpdate,
-  evidenceCount = 0
+  evidenceCount = 0,
+  completedSteps = []
 }: {
   obligation: ObligationStatus;
   companyId: string;
   onUpdate: (context: CompanyContext) => void;
   /** Documents attached to this obligation — shown so evidence gaps are visible at a glance. */
   evidenceCount?: number;
+  /** Ticked method-step indices from the playbook checklist. */
+  completedSteps?: number[];
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -34,8 +37,30 @@ export function ObligationRow({
   const [srn, setSrn] = useState("");
   const [open, setOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [stepBusy, setStepBusy] = useState<number | null>(null);
 
   const playbook = getPlaybook(obligation.guidanceKey);
+  const progress = playbook ? playbookStepProgress(playbook, completedSteps) : null;
+  const open_ = obligation.state !== "completed" && obligation.state !== "not-applicable";
+
+  async function toggleStep(stepIndex: number, done: boolean) {
+    setStepBusy(stepIndex);
+    setError(null);
+    try {
+      const response = await fetch(`/api/companies/${companyId}/playbook-progress`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ obligationId: obligation.id, stepIndex, done })
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error ?? "Could not record that.");
+      onUpdate(payload.context);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not record that.");
+    } finally {
+      setStepBusy(null);
+    }
+  }
 
   async function record(status: "filed" | "not-applicable" | "pending") {
     setBusy(true);
@@ -108,6 +133,11 @@ export function ObligationRow({
           {playbook ? (
             <button className="guide-toggle" onClick={() => setGuideOpen(!guideOpen)}>
               {guideOpen ? "Hide the method" : "Why & how"}
+              {progress && progress.doneCount > 0 ? (
+                <span className="guide-progress" data-complete={progress.doneCount === progress.totalSteps}>
+                  {progress.doneCount}/{progress.totalSteps}
+                </span>
+              ) : null}
             </button>
           ) : null}
         </div>
@@ -133,14 +163,30 @@ export function ObligationRow({
               </div>
             ) : null}
             <div className="guide-block">
-              <div className="guide-label">The method</div>
+              <div className="guide-label">
+                The method{progress ? ` — ${progress.doneCount} of ${progress.totalSteps} done` : ""}
+              </div>
               <ol className="guide-steps">
-                {playbook.steps.map((step, i) => (
-                  <li key={i}>
-                    <strong>{step.title}.</strong> {step.detail}{" "}
-                    <span className="guide-produces">→ {step.produces}</span>
-                  </li>
-                ))}
+                {playbook.steps.map((step, i) => {
+                  const done = progress?.done.has(i) ?? false;
+                  return (
+                    <li key={i} data-done={done}>
+                      {open_ ? (
+                        <input
+                          type="checkbox"
+                          className="guide-step-tick"
+                          checked={done}
+                          disabled={stepBusy !== null}
+                          onChange={(e) => void toggleStep(i, e.target.checked)}
+                          title={done ? "Reopen this step" : "Mark this step done"}
+                        />
+                      ) : null}
+                      <strong>{step.title}.</strong> {step.detail}{" "}
+                      <span className="guide-produces">→ {step.produces}</span>
+                      {stepBusy === i ? <span className="spinner" style={{ marginLeft: 6 }} /> : null}
+                    </li>
+                  );
+                })}
               </ol>
             </div>
             {playbook.attachments.length > 0 ? (
