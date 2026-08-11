@@ -74,8 +74,10 @@ export function AdvisorPanel({ companyId, companyName }: { companyId: string; co
   return (
     <>
       <div className="card section">
-        <h2>Ask about {companyName}</h2>
-        <p className="subtitle" style={{ marginBottom: 12 }}>
+        <div className="section-head" style={{ marginBottom: 4 }}>
+          <h2 style={{ margin: 0 }}>Ask about {companyName}</h2>
+        </div>
+        <p className="subtitle" style={{ marginBottom: 14 }}>
           Every answer is grounded in this company&apos;s file — the same computed due dates, exposure figures and
           applicability conclusions you see on the other tabs. The advisor is instructed never to recompute them.
         </p>
@@ -85,25 +87,38 @@ export function AdvisorPanel({ companyId, companyName }: { companyId: string; co
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             placeholder="e.g. The charge was created on 20 May. What are our options now and what will it cost?"
+            rows={3}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) ask(question);
+              if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void ask(question);
             }}
           />
         </div>
 
         <div className="inline">
-          <button className="primary" onClick={() => ask(question)} disabled={busy || question.trim().length < 3}>
+          <button
+            type="button"
+            className="primary"
+            onClick={() => void ask(question)}
+            disabled={busy || question.trim().length < 3}
+          >
             {busy ? <span className="spinner" /> : "Ask"}
           </button>
-          <span className="faint" style={{ fontSize: 11.5 }}>⌘/Ctrl + Enter</span>
+          <span className="faint" style={{ fontSize: 11.5 }}>
+            ⌘/Ctrl + Enter
+          </span>
         </div>
 
-        <div className="inline" style={{ marginTop: 12 }}>
-          {SUGGESTIONS.map((s) => (
-            <button key={s} onClick={() => ask(s)} disabled={busy} style={{ fontWeight: 500 }}>
-              {s}
-            </button>
-          ))}
+        <div style={{ marginTop: 14 }}>
+          <div className="eyebrow" style={{ marginBottom: 8 }}>
+            Suggested questions
+          </div>
+          <div className="chip-row">
+            {SUGGESTIONS.map((s) => (
+              <button key={s} type="button" className="chip" onClick={() => void ask(s)} disabled={busy}>
+                {s}
+              </button>
+            ))}
+          </div>
         </div>
 
         {error ? <div className="err">{error}</div> : null}
@@ -111,13 +126,13 @@ export function AdvisorPanel({ companyId, companyName }: { companyId: string; co
 
       {answers.map((answer, i) => (
         <div key={i} className="card section">
-          <div className="inline" style={{ justifyContent: "space-between", marginBottom: 10 }}>
-            <strong style={{ fontSize: 13.5 }}>{answer.question}</strong>
+          <div className="inline" style={{ justifyContent: "space-between", marginBottom: 12, gap: 12 }}>
+            <strong style={{ fontSize: 14, letterSpacing: "-0.01em" }}>{answer.question}</strong>
             <span className={answer.mode === "live" ? "badge badge-accent" : "badge badge-neutral"}>
               {answer.mode === "live" ? answer.provider : "rule engine"}
             </span>
           </div>
-          <Markdown text={answer.text} />
+          {answer.text ? <Markdown text={answer.text} /> : <span className="spinner" />}
         </div>
       ))}
     </>

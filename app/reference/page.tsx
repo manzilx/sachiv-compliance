@@ -17,11 +17,15 @@ export default function ReferencePage() {
   return (
     <>
       <div className="page-head">
-        <h1>Reference</h1>
-        <p className="subtitle">
-          The e-forms, registers and penalty provisions the engine works from. Every rule in this application resolves to
-          one of these entries, and every entry names the provision it comes from.
-        </p>
+        <div className="page-head-row">
+          <div>
+            <h1>Reference</h1>
+            <p className="subtitle">
+              The e-forms, registers and penalty provisions the engine works from. Every rule in this application
+              resolves to one of these entries, and every entry names the provision it comes from.
+            </p>
+          </div>
+        </div>
       </div>
 
       <div className="section">

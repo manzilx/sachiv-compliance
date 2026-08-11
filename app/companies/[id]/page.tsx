@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { CompanyWorkspace } from "@/components/company-workspace";
+import { HealthRing } from "@/components/health-ring";
 import { describeCompanyClass, formatInr } from "@/lib/companies-act/classification";
 import { todayIso } from "@/lib/companies-act/dates";
 import { getCompanyContext } from "@/lib/repository";
@@ -17,52 +18,59 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
 
   return (
     <>
-      <div className="page-head">
-        <div className="inline" style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
-          <div>
-            <div className="inline" style={{ marginBottom: 2 }}>
-              <Link href="/" className="faint" style={{ fontSize: 12 }}>
-                ← Portfolio
-              </Link>
-            </div>
-            <h1>{company.name}</h1>
-            <p className="subtitle">
-              <span className="mono">{company.cin}</span> · {describeCompanyClass(company)} · incorporated{" "}
-              {company.incorporationDate} · {company.registeredOfficeCity}, {company.registeredOfficeState}
-            </p>
+      <div className="company-hero">
+        <div className="company-hero-main">
+          <Link href="/" className="back-link">
+            ← Portfolio
+          </Link>
+          <h1>{company.name}</h1>
+          <div className="company-hero-sub">
+            <span className="mono">{company.cin}</span>
+            <span className="dot" aria-hidden>
+              ·
+            </span>
+            <span>{describeCompanyClass(company)}</span>
+            <span className="dot" aria-hidden>
+              ·
+            </span>
+            <span>incorporated {company.incorporationDate}</span>
+            <span className="dot" aria-hidden>
+              ·
+            </span>
+            <span>
+              {company.registeredOfficeCity}, {company.registeredOfficeState}
+            </span>
           </div>
-          <div className="inline">
-            <div className="right">
-              <div className="stat-label">Health</div>
-              <div className="num" style={{ fontSize: 18, fontWeight: 700 }}>
-                {snapshot.healthScore}/100
-              </div>
-            </div>
-            <span className={`grade grade-${snapshot.healthGrade}`}>{snapshot.healthGrade}</span>
-          </div>
+        </div>
+        <div className="company-hero-health">
+          <HealthRing score={snapshot.healthScore} grade={snapshot.healthGrade} size="lg" showLabel />
         </div>
       </div>
 
-      <div className="grid grid-4 section">
-        <div className="stat">
+      <div className="kpi-strip section">
+        <div className="stat" data-tone={snapshot.overdue.length ? "critical" : "good"}>
           <div className="stat-label">Overdue</div>
-          <div className="stat-value" style={{ color: snapshot.overdue.length ? "var(--critical)" : undefined }}>
+          <div className="stat-value" data-tone={snapshot.overdue.length ? "critical" : undefined}>
             {snapshot.overdue.length}
           </div>
         </div>
-        <div className="stat">
+        <div className="stat" data-tone={snapshot.dueSoon.length ? "high" : undefined}>
           <div className="stat-label">Due in 30 days</div>
-          <div className="stat-value" style={{ color: snapshot.dueSoon.length ? "var(--high)" : undefined }}>
+          <div className="stat-value" data-tone={snapshot.dueSoon.length ? "high" : undefined}>
             {snapshot.dueSoon.length}
           </div>
         </div>
-        <div className="stat">
+        <div className="stat" data-tone={snapshot.totalAdditionalFeeInr ? "high" : undefined}>
           <div className="stat-label">Additional fee (s.403)</div>
-          <div className="stat-value">{formatInr(snapshot.totalAdditionalFeeInr)}</div>
+          <div className="stat-value" style={{ fontSize: 18 }}>
+            {formatInr(snapshot.totalAdditionalFeeInr)}
+          </div>
         </div>
-        <div className="stat">
+        <div className="stat" data-tone={snapshot.totalCompanyPenaltyInr ? "critical" : undefined}>
           <div className="stat-label">Penalty exposure</div>
-          <div className="stat-value">{formatInr(snapshot.totalCompanyPenaltyInr)}</div>
+          <div className="stat-value" style={{ fontSize: 18 }}>
+            {formatInr(snapshot.totalCompanyPenaltyInr)}
+          </div>
           <div className="stat-note">officer {formatInr(snapshot.totalOfficerPenaltyInr)}</div>
         </div>
       </div>

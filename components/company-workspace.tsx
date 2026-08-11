@@ -1,15 +1,17 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
-import { AdvisorPanel } from "@/components/advisor-panel";
 import { BoardPanel } from "@/components/board-panel";
+import { CopilotProvider, useCopilot, type WorkspaceTab } from "@/components/copilot-provider";
+import { CopilotRail } from "@/components/copilot-rail";
 import { DocumentPanel } from "@/components/document-panel";
 import { DraftingPanel } from "@/components/drafting-panel";
 import { EventForm } from "@/components/event-form";
 import { JourneyRail } from "@/components/journey-rail";
 import { NextActionPanel } from "@/components/next-action";
-import { ObligationRow } from "@/components/obligation-row";
+import { ObligationCalendar } from "@/components/obligation-calendar";
+import { findingSelection } from "@/lib/ai/copilot-types";
 import { formatInr } from "@/lib/companies-act/classification";
 import { buildJourney } from "@/lib/companies-act/journey";
 import { REGISTER_CATALOGUE } from "@/lib/companies-act/registers";
@@ -17,18 +19,7 @@ import { nextAction } from "@/lib/guidance";
 import type { CompanyContext } from "@/lib/repository";
 import type { ObligationSeverity } from "@/lib/types";
 
-type TabId =
-  | "journey"
-  | "calendar"
-  | "findings"
-  | "applicability"
-  | "meetings"
-  | "board"
-  | "registers"
-  | "events"
-  | "documents"
-  | "advisor"
-  | "drafting";
+type TabId = WorkspaceTab;
 
 const severityClass: Record<ObligationSeverity, string> = {
   critical: "badge badge-critical",
@@ -37,16 +28,57 @@ const severityClass: Record<ObligationSeverity, string> = {
   low: "badge badge-low"
 };
 
+const TAB_GROUPS: { label: string; tabs: { id: TabId; label: string }[] }[] = [
+  {
+    label: "Work",
+    tabs: [
+      { id: "journey", label: "Journey" },
+      { id: "calendar", label: "Calendar" },
+      { id: "findings", label: "Findings" },
+      { id: "events", label: "Events" },
+      { id: "documents", label: "Documents" },
+      { id: "drafting", label: "Drafting" }
+    ]
+  },
+  {
+    label: "File",
+    tabs: [
+      { id: "applicability", label: "Applicability" },
+      { id: "meetings", label: "Meetings" },
+      { id: "board", label: "Board" },
+      { id: "registers", label: "Registers" }
+    ]
+  }
+];
+
 export function CompanyWorkspace({ initialContext }: { initialContext: CompanyContext }) {
   const [context, setContext] = useState(initialContext);
   const [tab, setTab] = useState<TabId>("journey");
 
+  return (
+    <CopilotProvider companyId={initialContext.company.id} companyName={initialContext.company.name} setTab={setTab}>
+      <CompanyWorkspaceInner context={context} setContext={setContext} tab={tab} setTab={setTab} />
+    </CopilotProvider>
+  );
+}
+
+function CompanyWorkspaceInner({
+  context,
+  setContext,
+  tab,
+  setTab
+}: {
+  context: CompanyContext;
+  setContext: (c: CompanyContext) => void;
+  tab: TabId;
+  setTab: (t: TabId) => void;
+}) {
+  const copilot = useCopilot();
   const { company, snapshot, meetings, events, registers, directors, kmp, documents } = context;
 
   const adverseFindings = useMemo(() => snapshot.findings.filter((f) => f.severity !== "low"), [snapshot.findings]);
   const confirmations = useMemo(() => snapshot.findings.filter((f) => f.severity === "low"), [snapshot.findings]);
   const applicable = snapshot.profile.applicability.filter((a) => a.applicable);
-  const completed = snapshot.statuses.filter((s) => s.state === "completed");
 
   const action = useMemo(() => nextAction(snapshot), [snapshot]);
   const journey = useMemo(() => buildJourney(snapshot), [snapshot]);
@@ -63,36 +95,72 @@ export function CompanyWorkspace({ initialContext }: { initialContext: CompanyCo
     return counts;
   }, [documents]);
 
-  const tabs: { id: TabId; label: string; count?: number }[] = [
-    { id: "journey", label: "Journey" },
-    { id: "calendar", label: "Calendar", count: snapshot.overdue.length + snapshot.dueSoon.length },
-    { id: "findings", label: "Findings", count: adverseFindings.length },
-    { id: "applicability", label: "Applicability", count: applicable.length },
-    { id: "meetings", label: "Meetings", count: meetings.length },
-    { id: "board", label: "Board", count: directors.filter((d) => !d.cessationDate).length },
-    { id: "registers", label: "Registers", count: registers.filter((r) => !r.isMaintained).length },
-    { id: "events", label: "Events", count: events.length },
-    { id: "documents", label: "Documents", count: documents.length },
-    { id: "advisor", label: "Advisor" },
-    { id: "drafting", label: "Drafting" }
-  ];
+  const counts: Partial<Record<TabId, number>> = {
+    calendar: snapshot.overdue.length + snapshot.dueSoon.length,
+    findings: adverseFindings.length,
+    applicability: applicable.length,
+    meetings: meetings.length,
+    board: directors.filter((d) => !d.cessationDate).length,
+    registers: registers.filter((r) => !r.isMaintained).length,
+    events: events.length,
+    documents: documents.length
+  };
+
+  const alertTabs = new Set<TabId>();
+  if (snapshot.overdue.length) alertTabs.add("calendar");
+  if (adverseFindings.some((f) => f.severity === "critical")) alertTabs.add("findings");
+  if (registers.some((r) => !r.isMaintained)) alertTabs.add("registers");
+
+  // When copilot focuses an obligation (new id), open calendar once
+  useEffect(() => {
+    if (copilot.focusObligationId) setTab("calendar");
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only react to focus id changes
+  }, [copilot.focusObligationId]);
 
   return (
-    <>
-      <NextActionPanel
-        action={action}
-        completedSteps={action?.obligationId ? context.playbookProgress[action.obligationId] ?? [] : []}
-        onOpenCalendar={() => setTab("calendar")}
-      />
+    <div className="company-layout" data-copilot-open={copilot.open}>
+      <div className="company-main">
+        <NextActionPanel
+          action={action}
+          completedSteps={action?.obligationId ? context.playbookProgress[action.obligationId] ?? [] : []}
+          onOpenCalendar={() => {
+            setTab("calendar");
+            if (action?.obligationId) copilot.setFocusObligationId(action.obligationId);
+          }}
+        />
 
-      <div className="tabs">
-        {tabs.map((t) => (
-          <button key={t.id} className="tab" data-active={tab === t.id} onClick={() => setTab(t.id)}>
-            {t.label}
-            {t.count != null && t.count > 0 ? <span className="tab-count">{t.count}</span> : null}
-          </button>
-        ))}
-      </div>
+        <nav className="workspace-nav" aria-label="Company workspace">
+          <div className="tab-groups">
+            {TAB_GROUPS.map((group) => (
+              <div key={group.label} className="tab-group">
+                <span className="tab-group-label">{group.label}</span>
+                <div className="tab-group-tabs" role="tablist" aria-label={group.label}>
+                  {group.tabs.map((t) => {
+                    const count = counts[t.id];
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        role="tab"
+                        className="tab"
+                        data-active={tab === t.id}
+                        aria-selected={tab === t.id}
+                        onClick={() => setTab(t.id)}
+                      >
+                        {t.label}
+                        {count != null && count > 0 ? (
+                          <span className="tab-count" data-alert={alertTabs.has(t.id)}>
+                            {count}
+                          </span>
+                        ) : null}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        </nav>
 
       {tab === "journey" && (
         <Section title="Readiness journey" eyebrow="not-applicable items are excluded from every percentage">
@@ -101,114 +169,77 @@ export function CompanyWorkspace({ initialContext }: { initialContext: CompanyCo
       )}
 
       {tab === "calendar" && (
-        <>
+        <div className="section">
           <div className="inline" style={{ justifyContent: "flex-end", marginBottom: 8 }}>
-            <a className="linklike" href={`/api/companies/${company.id}/calendar.ics`} title="Every open due date as an all-day event with a 7-day reminder">
-              Export to calendar (.ics)
-            </a>
+            <button
+              type="button"
+              title="Printable replicas of every open e-form, pre-filled from the company file"
+              onClick={() =>
+                window.open(`/api/companies/${company.id}/filing-packs?format=html`, "_blank", "noopener")
+              }
+            >
+              Print official forms — all open
+            </button>
           </div>
-          <Section title="Overdue" eyebrow={`${snapshot.overdue.length} item(s)`}>
-            {snapshot.overdue.length ? (
-              snapshot.overdue.map((o) => <ObligationRow key={o.id} obligation={o} companyId={company.id} onUpdate={setContext} evidenceCount={evidenceCounts.get(o.id) ?? 0} completedSteps={context.playbookProgress[o.id] ?? []} />)
-            ) : (
-              <div className="empty">Nothing is overdue.</div>
-            )}
-          </Section>
-
-          <Section title="Due within 30 days" eyebrow={`${snapshot.dueSoon.length} item(s)`}>
-            {snapshot.dueSoon.length ? (
-              snapshot.dueSoon.map((o) => <ObligationRow key={o.id} obligation={o} companyId={company.id} onUpdate={setContext} evidenceCount={evidenceCounts.get(o.id) ?? 0} completedSteps={context.playbookProgress[o.id] ?? []} />)
-            ) : (
-              <div className="empty">Nothing falls due in the next 30 days.</div>
-            )}
-          </Section>
-
-          <Section title="Upcoming" eyebrow={`${snapshot.upcoming.length} item(s)`}>
-            {snapshot.upcoming.length ? (
-              snapshot.upcoming.map((o) => <ObligationRow key={o.id} obligation={o} companyId={company.id} onUpdate={setContext} evidenceCount={evidenceCounts.get(o.id) ?? 0} completedSteps={context.playbookProgress[o.id] ?? []} />)
-            ) : (
-              <div className="empty">Nothing further in the calendar window.</div>
-            )}
-          </Section>
-
-          <Section title="Completed" eyebrow={`${completed.length} item(s)`}>
-            {completed.length ? (
-              <div className="table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Form</th>
-                      <th>Obligation</th>
-                      <th>Due</th>
-                      <th>Filed</th>
-                      <th>SRN</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {completed.map((o) => (
-                      <tr key={o.id}>
-                        <td className="mono">{o.formCode ?? "—"}</td>
-                        <td>{o.title}</td>
-                        <td className="num">{o.dueDate}</td>
-                        <td className="num">
-                          {o.filedDate}
-                          {o.exposure ? <span className="badge badge-high" style={{ marginLeft: 6 }}>{o.exposure.daysLate}d late</span> : null}
-                        </td>
-                        <td className="mono faint">{o.srn ?? "—"}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <div className="empty">Nothing recorded as completed yet.</div>
-            )}
-          </Section>
-        </>
+          <ObligationCalendar
+            companyId={company.id}
+            statuses={snapshot.statuses}
+            onUpdate={setContext}
+            evidenceCounts={evidenceCounts}
+            playbookProgress={context.playbookProgress}
+            focusObligationId={copilot.focusObligationId}
+            onFocusConsumed={() => copilot.setFocusObligationId(null)}
+          />
+        </div>
       )}
 
       {tab === "findings" && (
         <>
           <Section title="Findings requiring action" eyebrow={`${adverseFindings.length} item(s)`}>
             {adverseFindings.length ? (
-              <div className="card">
-                {adverseFindings.map((f) => (
-                  <div key={f.key} className="finding">
-                    <div className="finding-title">
-                      <span className={severityClass[f.severity]}>{f.severity}</span>
-                      {f.title}
-                    </div>
-                    <div className="finding-detail">{f.detail}</div>
-                    <div className="cites">
-                      {f.citations.map((c, i) => (
-                        <span key={i} className="cite" title={c.instrument}>
-                          {c.provision}
-                        </span>
-                      ))}
-                    </div>
+              adverseFindings.map((f) => (
+                <div key={f.key} className="finding">
+                  <div className="finding-title">
+                    <span className={severityClass[f.severity]}>{f.severity}</span>
+                    {f.title}
+                    <button
+                      type="button"
+                      className="ask-sachiv"
+                      onClick={() =>
+                        copilot.askAbout(findingSelection({ key: f.key, title: f.title }), { autoSend: true })
+                      }
+                    >
+                      Guide me
+                    </button>
                   </div>
-                ))}
-              </div>
+                  <div className="finding-detail">{f.detail}</div>
+                  <div className="cites">
+                    {f.citations.map((c, i) => (
+                      <span key={i} className="cite" title={c.instrument}>
+                        {c.provision}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              ))
             ) : (
-              <div className="empty">No adverse findings.</div>
+              <Empty title="No adverse findings" body="Governance and threshold checks are clear." />
             )}
           </Section>
 
           <Section title="Confirmed compliant" eyebrow={`${confirmations.length} check(s) passed`}>
             {confirmations.length ? (
-              <div className="card">
-                {confirmations.map((f) => (
-                  <div key={f.key} className="finding">
-                    <div className="finding-title">
-                      <span className="badge badge-good">ok</span>
-                      {f.title}
-                    </div>
-                    <div className="finding-detail">{f.detail}</div>
+              confirmations.map((f) => (
+                <div key={f.key} className="finding">
+                  <div className="finding-title">
+                    <span className="badge badge-good">ok</span>
+                    {f.title}
                   </div>
-                ))}
-              </div>
+                  <div className="finding-detail">{f.detail}</div>
+                </div>
+              ))
             ) : (
-              <div className="empty">No confirmations recorded.</div>
+              <Empty title="No confirmations recorded" body="Passed checks will appear here." />
             )}
           </Section>
         </>
@@ -254,7 +285,7 @@ export function CompanyWorkspace({ initialContext }: { initialContext: CompanyCo
 
       {tab === "meetings" && (
         <Section title="Meetings on file" eyebrow={`${meetings.length} recorded`}>
-          <div className="table-wrap">
+          <div className="table-wrap" style={{ border: "none", boxShadow: "none", borderRadius: 0 }}>
             <table>
               <thead>
                 <tr>
@@ -285,8 +316,8 @@ export function CompanyWorkspace({ initialContext }: { initialContext: CompanyCo
                 ))}
                 {meetings.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="empty">
-                      No meetings recorded.
+                    <td colSpan={7}>
+                      <Empty title="No meetings recorded" body="Board and general meetings will list here." />
                     </td>
                   </tr>
                 ) : null}
@@ -303,14 +334,20 @@ export function CompanyWorkspace({ initialContext }: { initialContext: CompanyCo
       )}
 
       {tab === "board" && (
-        <Section title="Board & key managerial personnel" eyebrow={`${directors.filter((d) => !d.cessationDate).length} in office`}>
+        <Section
+          title="Board & key managerial personnel"
+          eyebrow={`${directors.filter((d) => !d.cessationDate).length} in office`}
+        >
           <BoardPanel companyId={company.id} directors={directors} kmp={kmp} onUpdate={setContext} />
         </Section>
       )}
 
       {tab === "registers" && (
-        <Section title="Statutory registers" eyebrow={`${registers.filter((r) => r.isMaintained).length} of ${registers.length} maintained`}>
-          <div className="table-wrap">
+        <Section
+          title="Statutory registers"
+          eyebrow={`${registers.filter((r) => r.isMaintained).length} of ${registers.length} maintained`}
+        >
+          <div className="table-wrap" style={{ border: "none", boxShadow: "none", borderRadius: 0 }}>
             <table>
               <thead>
                 <tr>
@@ -368,7 +405,7 @@ export function CompanyWorkspace({ initialContext }: { initialContext: CompanyCo
           </Section>
 
           <Section title="Events on file" eyebrow={`${events.length} recorded`}>
-            <div className="table-wrap">
+            <div className="table-wrap" style={{ border: "none", boxShadow: "none", borderRadius: 0 }}>
               <table>
                 <thead>
                   <tr>
@@ -391,8 +428,8 @@ export function CompanyWorkspace({ initialContext }: { initialContext: CompanyCo
                   ))}
                   {events.length === 0 ? (
                     <tr>
-                      <td colSpan={4} className="empty">
-                        No events recorded.
+                      <td colSpan={4}>
+                        <Empty title="No events recorded" body="Appointments, charges and allotments start their clocks here." />
                       </td>
                     </tr>
                   ) : null}
@@ -405,15 +442,21 @@ export function CompanyWorkspace({ initialContext }: { initialContext: CompanyCo
 
       {tab === "documents" && (
         <Section title="Documents" eyebrow={`${documents.length} on file`}>
-          <DocumentPanel companyId={company.id} documents={documents} openObligations={openObligations} onUpdate={setContext} />
+          <DocumentPanel
+            companyId={company.id}
+            documents={documents}
+            openObligations={openObligations}
+            onUpdate={setContext}
+          />
         </Section>
       )}
 
-      {tab === "advisor" && <AdvisorPanel companyId={company.id} companyName={company.name} />}
+      {tab === "drafting" && (
+        <DraftingPanel companyId={company.id} prefill={copilot.draftPrefill} />
+      )}
 
-      {tab === "drafting" && <DraftingPanel companyId={company.id} />}
-
-      {(tab === "calendar" || tab === "findings") && (snapshot.totalAdditionalFeeInr > 0 || snapshot.totalCompanyPenaltyInr > 0) ? (
+      {(tab === "calendar" || tab === "findings") &&
+      (snapshot.totalAdditionalFeeInr > 0 || snapshot.totalCompanyPenaltyInr > 0) ? (
         <div className="note note-warn">
           <strong>Exposure is two separate amounts.</strong> The additional fee of{" "}
           {formatInr(snapshot.totalAdditionalFeeInr)} is payable to the Registrar with the belated form under s.403. The
@@ -422,18 +465,56 @@ export function CompanyWorkspace({ initialContext }: { initialContext: CompanyCo
           operative section — paying the fee does not extinguish it.
         </div>
       ) : null}
-    </>
+      </div>
+
+      <CopilotRail statuses={snapshot.statuses} asOf={snapshot.asOf} onUpdate={setContext} />
+    </div>
   );
 }
 
-function Section({ title, eyebrow, children }: { title: string; eyebrow?: string; children: React.ReactNode }) {
+function Section({
+  title,
+  eyebrow,
+  children,
+  tone
+}: {
+  title: string;
+  eyebrow?: string;
+  children: React.ReactNode;
+  tone?: "critical" | "high";
+}) {
   return (
     <div className="section">
-      <div className="inline" style={{ justifyContent: "space-between", marginBottom: 9 }}>
-        <h2 style={{ margin: 0 }}>{title}</h2>
-        {eyebrow ? <span className="faint" style={{ fontSize: 12 }}>{eyebrow}</span> : null}
+      <div className="section-head">
+        <h2>
+          {title}
+          {tone === "critical" ? (
+            <span className="badge badge-critical" style={{ marginLeft: 8, verticalAlign: "middle" }}>
+              action
+            </span>
+          ) : null}
+          {tone === "high" ? (
+            <span className="badge badge-high" style={{ marginLeft: 8, verticalAlign: "middle" }}>
+              soon
+            </span>
+          ) : null}
+        </h2>
+        {eyebrow ? (
+          <span className="faint" style={{ fontSize: 12 }}>
+            {eyebrow}
+          </span>
+        ) : null}
       </div>
       <div className="card">{children}</div>
+    </div>
+  );
+}
+
+function Empty({ title, body }: { title: string; body: string }) {
+  return (
+    <div className="empty">
+      <strong>{title}</strong>
+      {body}
     </div>
   );
 }

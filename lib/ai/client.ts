@@ -22,10 +22,31 @@ export function isAiConfigured(): boolean {
  */
 export const AI_TIMEOUT_MS = {
   advisor: 90_000,
+  /** Short morning brief — tighter ceiling than full Q&A. */
+  brief: 60_000,
   drafting: 150_000,
   /** Classification returns a small JSON object, so it gets a tighter ceiling. */
   classify: 60_000
 } as const;
+
+/** Appended to the CS system prompt when the copilot may emit UI action proposals. */
+export const COPILOT_ACTIONS_PROMPT = `
+ACTIONS (optional)
+When a concrete next step would help, you may end the answer with a fenced JSON block exactly like this (no prose inside the fence):
+
+\`\`\`sachiv-actions
+[
+  { "type": "open-tab", "tab": "calendar", "obligationId": "<id from COMPANY FILE or null>" },
+  { "type": "open-draft", "documentType": "board-meeting-notice" | "board-resolution" | "agm-notice" | "board-minutes" | "compliance-status-letter" | "condonation-brief", "subject": "...", "facts": "..." },
+  { "type": "propose-mark-filed", "obligationId": "<open obligation id from COMPANY FILE>", "filedDate": "YYYY-MM-DD" or null, "reason": "why this filing looks done" }
+]
+\`\`\`
+
+Rules for actions:
+- Only those three types. Never invent an obligationId that is not in the company file.
+- propose-mark-filed is a PROPOSAL only — the user must confirm. Never claim you marked anything filed.
+- Prefer at most three actions. Skip the fence if no action is useful.
+`;
 
 export function getClient(timeoutMs: number): OpenAI {
   const apiKey = getAiApiKey();

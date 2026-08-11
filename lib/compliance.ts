@@ -55,8 +55,8 @@ export interface ComplianceInput {
   asOf?: string;
 }
 
-/** Find the AGM held for a financial year, if any. */
-function agmForYear(meetings: Meeting[], financialYearEnd: string): Meeting | null {
+/** Find the AGM held for a financial year, if any. Exported so the filing-pack mappers attribute the same meeting. */
+export function agmForYear(meetings: Meeting[], financialYearEnd: string): Meeting | null {
   // The AGM for a year ending 31 March 2025 is the one held after that date and before the next year end.
   const windowStart = financialYearEnd;
   const windowEnd = `${Number(financialYearEnd.slice(0, 4)) + 1}-${financialYearEnd.slice(5)}`;

@@ -1,4 +1,5 @@
 import { runAdvisorStream } from "@/lib/ai/advisor";
+import type { CopilotContext } from "@/lib/ai/copilot-types";
 import { getCompanyContext } from "@/lib/repository";
 import { advisorSchema } from "@/lib/schemas";
 import { notFound, parseBody, serverError } from "@/lib/api-utils";
@@ -14,7 +15,13 @@ export async function POST(request: Request) {
     const context = getCompanyContext(parsed.data.companyId);
     if (!context) return notFound("No company with that id.");
 
-    const advisor = await runAdvisorStream({ context, question: parsed.data.question });
+    const advisor = await runAdvisorStream({
+      context,
+      mode: parsed.data.mode,
+      question: parsed.data.question,
+      messages: parsed.data.messages,
+      selection: parsed.data.context as CopilotContext | undefined
+    });
     const encoder = new TextEncoder();
     const body = new ReadableStream<Uint8Array>({
       async start(controller) {

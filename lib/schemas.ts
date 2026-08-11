@@ -173,10 +173,62 @@ export const playbookStepSchema = z.object({
   done: z.boolean()
 });
 
-export const advisorSchema = z.object({
-  companyId: z.string().min(1),
-  question: z.string().min(3, "Ask a question of at least a few words")
-});
+const copilotContextSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("company") }),
+  z.object({
+    kind: z.literal("obligation"),
+    obligationId: z.string().min(1),
+    title: z.string(),
+    formCode: z.string().nullable(),
+    dueDate: z.string(),
+    state: z.string()
+  }),
+  z.object({
+    kind: z.literal("day"),
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    obligationIds: z.array(z.string())
+  }),
+  z.object({
+    kind: z.literal("finding"),
+    key: z.string(),
+    title: z.string()
+  }),
+  z.object({
+    kind: z.literal("next-action"),
+    title: z.string(),
+    why: z.string(),
+    severity: z.string(),
+    obligationId: z.string().nullable()
+  })
+]);
+
+export const advisorSchema = z
+  .object({
+    companyId: z.string().min(1),
+    /** Required for mode "ask"; ignored for "brief". */
+    question: z.string().optional(),
+    mode: z.enum(["ask", "brief"]).default("ask"),
+    /** Prior turns (oldest first). Capped server-side. */
+    messages: z
+      .array(
+        z.object({
+          role: z.enum(["user", "assistant"]),
+          content: z.string().min(1)
+        })
+      )
+      .max(12)
+      .optional(),
+    context: copilotContextSchema.optional()
+  })
+  .superRefine((val, ctx) => {
+    if (val.mode === "ask" && (!val.question || val.question.trim().length < 3)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["question"],
+        message: "Ask a question of at least a few words"
+      });
+    }
+  });
 
 export const draftSchema = z.object({
   companyId: z.string().min(1),
@@ -191,4 +243,26 @@ export const draftSchema = z.object({
   subject: z.string().default(""),
   meetingDate: isoDate.optional(),
   facts: z.string().default("")
+});
+
+export const filingAgentSettingsSchema = z.object({
+  autonomousMode: z.boolean().optional(),
+  driver: z.enum(["simulation", "manual"]).optional(),
+  autoMarkFiled: z.boolean().optional(),
+  allowMarkWithoutSrn: z.boolean().optional(),
+  autoPay: z.boolean().optional(),
+  autoDsc: z.boolean().optional(),
+  mcaLoginId: z.string().optional(),
+  mcaSessionToken: z.string().optional()
+});
+
+export const filingAgentStartSchema = z.object({
+  obligationId: z.string().min(1),
+  /** Run the full pipeline immediately (defaults to settings.autonomousMode). */
+  runNow: z.boolean().optional()
+});
+
+export const filingAgentAdvanceSchema = z.object({
+  runAll: z.boolean().optional(),
+  force: z.boolean().optional()
 });

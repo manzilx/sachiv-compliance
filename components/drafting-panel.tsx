@@ -2,10 +2,17 @@
 
 import { useEffect, useState } from "react";
 
+import type { DraftPrefill } from "@/components/copilot-provider";
 import { Markdown } from "@/components/markdown";
 import { DOCUMENT_TYPES, type DocumentType } from "@/lib/document-types";
 
-export function DraftingPanel({ companyId }: { companyId: string }) {
+export function DraftingPanel({
+  companyId,
+  prefill
+}: {
+  companyId: string;
+  prefill?: DraftPrefill | null;
+}) {
   const [documentType, setDocumentType] = useState<DocumentType>("board-meeting-notice");
   const [subject, setSubject] = useState("");
   const [meetingDate, setMeetingDate] = useState("");
@@ -15,6 +22,15 @@ export function DraftingPanel({ companyId }: { companyId: string }) {
   const [draft, setDraft] = useState<{ text: string; mode: string; provider: string } | null>(null);
   const [copied, setCopied] = useState(false);
   const [elapsed, setElapsed] = useState(0);
+
+  // Prefill from copilot proposal (document type / subject / facts).
+  useEffect(() => {
+    if (!prefill) return;
+    if (prefill.documentType) setDocumentType(prefill.documentType);
+    if (prefill.subject != null) setSubject(prefill.subject);
+    if (prefill.facts != null) setFacts(prefill.facts);
+    if (prefill.meetingDate != null) setMeetingDate(prefill.meetingDate);
+  }, [prefill?.nonce]);
 
   // A full document takes upwards of a minute to generate. Show the clock rather than a
   // bare spinner, so a long wait reads as progress instead of a hang.

@@ -10,6 +10,14 @@ import { buildComplianceSnapshot, recentFinancialYearEnds, type ComplianceSnapsh
 import { todayIso } from "@/lib/companies-act/dates";
 import { nextAction } from "@/lib/guidance";
 import type {
+  FilingAgentJob,
+  FilingAgentSettings,
+  FilingDriver,
+  JobLogEntry,
+  JobStatus,
+  JobStep
+} from "@/lib/filing-agent/types";
+import type {
   Company,
   Director,
   DocumentClassification,
@@ -732,4 +740,155 @@ export function getPortfolio(asOf = todayIso()) {
       nextAction: action ? { title: action.title, severity: action.severity } : null
     };
   });
+}
+
+/* ------------------------------ filing agent ------------------------------ */
+
+function toSettings(r: Row): FilingAgentSettings {
+  return {
+    autonomousMode: bool(r.autonomous_mode),
+    driver: (String(r.driver) as FilingDriver) || "simulation",
+    autoMarkFiled: bool(r.auto_mark_filed),
+    allowMarkWithoutSrn: bool(r.allow_mark_without_srn),
+    autoPay: bool(r.auto_pay),
+    autoDsc: bool(r.auto_dsc),
+    mcaLoginId: String(r.mca_login_id ?? ""),
+    mcaSessionToken: String(r.mca_session_token ?? ""),
+    updatedAt: String(r.updated_at)
+  };
+}
+
+function toJob(r: Row): FilingAgentJob {
+  let log: JobLogEntry[] = [];
+  try {
+    log = JSON.parse(String(r.log_json || "[]")) as JobLogEntry[];
+  } catch {
+    log = [];
+  }
+  return {
+    id: String(r.id),
+    companyId: String(r.company_id),
+    obligationId: String(r.obligation_id),
+    formCode: String(r.form_code ?? ""),
+    status: String(r.status) as JobStatus,
+    step: String(r.step) as JobStep,
+    driver: String(r.driver) as FilingDriver,
+    packJson: r.pack_json == null ? null : String(r.pack_json),
+    srn: r.srn == null ? null : String(r.srn),
+    challanRef: r.challan_ref == null ? null : String(r.challan_ref),
+    amountPaidInr: r.amount_paid_inr == null ? null : num(r.amount_paid_inr),
+    error: r.error == null ? null : String(r.error),
+    log,
+    createdAt: String(r.created_at),
+    updatedAt: String(r.updated_at)
+  };
+}
+
+export function getFilingAgentSettings(): FilingAgentSettings {
+  ensureDatabaseInitialized();
+  const r = db.prepare("SELECT * FROM filing_agent_settings WHERE id = 1").get() as Row | undefined;
+  if (!r) {
+    const updatedAt = new Date().toISOString();
+    db.prepare(
+      `INSERT INTO filing_agent_settings (id, autonomous_mode, driver, auto_mark_filed, allow_mark_without_srn, auto_pay, auto_dsc, mca_login_id, mca_session_token, updated_at)
+       VALUES (1, 0, 'simulation', 1, 1, 1, 1, '', '', ?)`
+    ).run(updatedAt);
+    return getFilingAgentSettings();
+  }
+  return toSettings(r);
+}
+
+export function updateFilingAgentSettings(
+  patch: Partial<Omit<FilingAgentSettings, "updatedAt">>
+): FilingAgentSettings {
+  ensureDatabaseInitialized();
+  const cur = getFilingAgentSettings();
+  const next: FilingAgentSettings = {
+    ...cur,
+    ...patch,
+    updatedAt: new Date().toISOString()
+  };
+  db.prepare(
+    `UPDATE filing_agent_settings SET
+      autonomous_mode = ?, driver = ?, auto_mark_filed = ?, allow_mark_without_srn = ?,
+      auto_pay = ?, auto_dsc = ?, mca_login_id = ?, mca_session_token = ?, updated_at = ?
+     WHERE id = 1`
+  ).run(
+    next.autonomousMode ? 1 : 0,
+    next.driver,
+    next.autoMarkFiled ? 1 : 0,
+    next.allowMarkWithoutSrn ? 1 : 0,
+    next.autoPay ? 1 : 0,
+    next.autoDsc ? 1 : 0,
+    next.mcaLoginId,
+    next.mcaSessionToken,
+    next.updatedAt
+  );
+  logAudit(null, "filing_agent.settings", `autonomous=${next.autonomousMode} driver=${next.driver}`);
+  return next;
+}
+
+export function createFilingAgentJob(input: {
+  companyId: string;
+  obligationId: string;
+  formCode: string;
+  driver: FilingDriver;
+}): FilingAgentJob {
+  ensureDatabaseInitialized();
+  const id = `job-${randomUUID().slice(0, 10)}`;
+  const now = new Date().toISOString();
+  db.prepare(
+    `INSERT INTO filing_agent_jobs
+      (id, company_id, obligation_id, form_code, status, step, driver, pack_json, srn, challan_ref, amount_paid_inr, error, log_json, created_at, updated_at)
+     VALUES (?, ?, ?, ?, 'queued', 'queued', ?, NULL, NULL, NULL, NULL, NULL, '[]', ?, ?)`
+  ).run(id, input.companyId, input.obligationId, input.formCode, input.driver, now, now);
+  logAudit(input.companyId, "filing_agent.job_created", `${input.formCode} ${input.obligationId}`);
+  return getFilingAgentJob(id)!;
+}
+
+export function getFilingAgentJob(id: string): FilingAgentJob | null {
+  ensureDatabaseInitialized();
+  const r = db.prepare("SELECT * FROM filing_agent_jobs WHERE id = ?").get(id) as Row | undefined;
+  return r ? toJob(r) : null;
+}
+
+export function listFilingAgentJobs(companyId: string, obligationId?: string): FilingAgentJob[] {
+  ensureDatabaseInitialized();
+  if (obligationId) {
+    return (
+      db
+        .prepare(
+          "SELECT * FROM filing_agent_jobs WHERE company_id = ? AND obligation_id = ? ORDER BY created_at DESC LIMIT 20"
+        )
+        .all(companyId, obligationId) as Row[]
+    ).map(toJob);
+  }
+  return (
+    db
+      .prepare("SELECT * FROM filing_agent_jobs WHERE company_id = ? ORDER BY created_at DESC LIMIT 50")
+      .all(companyId) as Row[]
+  ).map(toJob);
+}
+
+export function updateFilingAgentJob(job: FilingAgentJob): FilingAgentJob {
+  ensureDatabaseInitialized();
+  db.prepare(
+    `UPDATE filing_agent_jobs SET
+      status = ?, step = ?, driver = ?, pack_json = ?, srn = ?, challan_ref = ?,
+      amount_paid_inr = ?, error = ?, log_json = ?, updated_at = ?
+     WHERE id = ?`
+  ).run(
+    job.status,
+    job.step,
+    job.driver,
+    job.packJson,
+    job.srn,
+    job.challanRef,
+    job.amountPaidInr,
+    job.error,
+    JSON.stringify(job.log),
+    job.updatedAt,
+    job.id
+  );
+  return getFilingAgentJob(job.id)!;
 }

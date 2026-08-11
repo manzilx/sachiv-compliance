@@ -167,11 +167,53 @@ CREATE TABLE IF NOT EXISTS documents (
 );
 CREATE INDEX IF NOT EXISTS idx_documents_company ON documents(company_id, uploaded_at);
 CREATE INDEX IF NOT EXISTS idx_documents_obligation ON documents(obligation_id) WHERE obligation_id IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS filing_agent_settings (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  autonomous_mode INTEGER NOT NULL DEFAULT 0,
+  driver TEXT NOT NULL DEFAULT 'simulation',
+  auto_mark_filed INTEGER NOT NULL DEFAULT 1,
+  allow_mark_without_srn INTEGER NOT NULL DEFAULT 1,
+  auto_pay INTEGER NOT NULL DEFAULT 1,
+  auto_dsc INTEGER NOT NULL DEFAULT 1,
+  mca_login_id TEXT NOT NULL DEFAULT '',
+  /** Opaque session token for drivers — never a DSC private key. */
+  mca_session_token TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS filing_agent_jobs (
+  id TEXT PRIMARY KEY,
+  company_id TEXT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+  obligation_id TEXT NOT NULL,
+  form_code TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'queued',
+  step TEXT NOT NULL DEFAULT 'queued',
+  driver TEXT NOT NULL DEFAULT 'simulation',
+  pack_json TEXT,
+  srn TEXT,
+  challan_ref TEXT,
+  amount_paid_inr REAL,
+  error TEXT,
+  log_json TEXT NOT NULL DEFAULT '[]',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_filing_jobs_company ON filing_agent_jobs(company_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_filing_jobs_obligation ON filing_agent_jobs(obligation_id);
 `;
 
 export function ensureDatabaseInitialized() {
   if (initialized) return db;
   db.exec(SCHEMA);
+  // Singleton settings row
+  const row = db.prepare("SELECT id FROM filing_agent_settings WHERE id = 1").get();
+  if (!row) {
+    db.prepare(
+      `INSERT INTO filing_agent_settings (id, autonomous_mode, driver, auto_mark_filed, allow_mark_without_srn, auto_pay, auto_dsc, mca_login_id, mca_session_token, updated_at)
+       VALUES (1, 0, 'simulation', 1, 1, 1, 1, '', '', ?)`
+    ).run(new Date().toISOString());
+  }
   initialized = true;
   return db;
 }
