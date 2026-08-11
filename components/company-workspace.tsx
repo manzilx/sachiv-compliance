@@ -28,6 +28,18 @@ const severityClass: Record<ObligationSeverity, string> = {
   low: "badge badge-low"
 };
 
+/**
+ * The e-forms each applicability test leads to, so its card can print the official form at
+ * the position where the duty is explained. Tests whose output is a policy, register or
+ * board action (woman director, vigil mechanism, …) have no e-form and no entry here.
+ */
+const APPLICABILITY_FORM_CODES: Record<string, string[]> = {
+  csr: ["CSR-2"],
+  "cost-audit": ["CRA-2", "CRA-4"],
+  dematerialisation: ["PAS-6"],
+  kmp: ["MR-1"]
+};
+
 const TAB_GROUPS: { label: string; tabs: { id: TabId; label: string }[] }[] = [
   {
     label: "Work",
@@ -256,29 +268,57 @@ function CompanyWorkspaceInner({
           </div>
 
           <div className="grid grid-2">
-            {snapshot.profile.applicability.map((a) => (
-              <div key={a.key} className="card">
-                <div className="finding-title" style={{ marginBottom: 5 }}>
-                  <span className={a.applicable ? "badge badge-accent" : "badge badge-neutral"}>
-                    {a.applicable ? "applies" : "does not apply"}
-                  </span>
-                  {a.label}
-                </div>
-                <div className="finding-detail">{a.reason}</div>
-                {a.applicable ? (
-                  <div className="finding-detail" style={{ marginTop: 6 }}>
-                    <strong>Requirement.</strong> {a.requirement}
-                  </div>
-                ) : null}
-                <div className="cites">
-                  {a.citations.map((c, i) => (
-                    <span key={i} className="cite" title={c.instrument}>
-                      {c.provision}
+            {snapshot.profile.applicability.map((a) => {
+              const formCodes = APPLICABILITY_FORM_CODES[a.key] ?? [];
+              const openForms = a.applicable
+                ? openObligations
+                    .filter((o) => o.formCode !== null && formCodes.includes(o.formCode))
+                    .sort((x, y) => x.dueDate.localeCompare(y.dueDate))
+                : [];
+              return (
+                <div key={a.key} className="card">
+                  <div className="finding-title" style={{ marginBottom: 5 }}>
+                    <span className={a.applicable ? "badge badge-accent" : "badge badge-neutral"}>
+                      {a.applicable ? "applies" : "does not apply"}
                     </span>
-                  ))}
+                    {a.label}
+                  </div>
+                  <div className="finding-detail">{a.reason}</div>
+                  {a.applicable ? (
+                    <div className="finding-detail" style={{ marginTop: 6 }}>
+                      <strong>Requirement.</strong> {a.requirement}
+                    </div>
+                  ) : null}
+                  {openForms.length ? (
+                    <div className="inline" style={{ marginTop: 8, flexWrap: "wrap", gap: 6 }}>
+                      {openForms.map((o) => (
+                        <button
+                          key={o.id}
+                          type="button"
+                          title={`Printable ${o.formCode} replica pre-filled from the company file — not the MCA e-form`}
+                          onClick={() =>
+                            window.open(
+                              `/api/companies/${company.id}/filing-packs/${encodeURIComponent(o.id)}?format=html`,
+                              "_blank",
+                              "noopener"
+                            )
+                          }
+                        >
+                          🖨 {o.formCode} — due {o.dueDate}
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
+                  <div className="cites">
+                    {a.citations.map((c, i) => (
+                      <span key={i} className="cite" title={c.instrument}>
+                        {c.provision}
+                      </span>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </>
       )}

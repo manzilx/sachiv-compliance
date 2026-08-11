@@ -1,0 +1,11 @@
+node_modules
+.next
+.next-build
+data
+.git
+.github
+.claude
+*.md
+.env
+.env.local
+.DS_Store

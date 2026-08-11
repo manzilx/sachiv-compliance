@@ -91,6 +91,30 @@ function sortObligations(a: ObligationStatus, b: ObligationStatus): number {
   return a.title.localeCompare(b.title);
 }
 
+/** Open e-forms carry a printable replica; governance duties and closed items do not. */
+function hasPrintableForm(o: ObligationStatus): boolean {
+  return o.formCode !== null && o.state !== "completed" && o.state !== "not-applicable";
+}
+
+function PrintFormButton({ companyId, obligation }: { companyId: string; obligation: ObligationStatus }) {
+  return (
+    <button
+      type="button"
+      className="ocal-print"
+      title={`Printable ${obligation.formCode} replica pre-filled from the company file — not the MCA e-form`}
+      onClick={() =>
+        window.open(
+          `/api/companies/${companyId}/filing-packs/${encodeURIComponent(obligation.id)}?format=html`,
+          "_blank",
+          "noopener"
+        )
+      }
+    >
+      🖨 Form
+    </button>
+  );
+}
+
 interface Props {
   companyId: string;
   statuses: ObligationStatus[];
@@ -460,6 +484,7 @@ export function ObligationCalendar({
                   const open = expandedId === o.id;
                   return (
                     <li key={o.id} className="ocal-detail-item" data-state={o.state} data-open={open}>
+                      <div className="ocal-item-row">
                       <button
                         type="button"
                         className="ocal-detail-item-btn"
@@ -490,6 +515,8 @@ export function ObligationCalendar({
                           {open ? "▾" : "▸"}
                         </span>
                       </button>
+                      {hasPrintableForm(o) ? <PrintFormButton companyId={companyId} obligation={o} /> : null}
+                      </div>
                       {open ? (
                         <div className="ocal-detail-expand">
                           <ObligationRow
@@ -744,6 +771,7 @@ function AgendaList({
                 const open = expandedId === o.id;
                 return (
                   <div key={o.id} className="ocal-agenda-item" data-state={o.state} data-open={open}>
+                    <div className="ocal-item-row">
                     <button
                       type="button"
                       className="ocal-agenda-item-btn"
@@ -759,6 +787,8 @@ function AgendaList({
                         <span className={`badge badge-${stateBadge(o.state)}`}>{STATE_LABEL[o.state]}</span>
                       </span>
                     </button>
+                    {hasPrintableForm(o) ? <PrintFormButton companyId={companyId} obligation={o} /> : null}
+                    </div>
                     {open ? (
                       <div className="ocal-detail-expand">
                         <ObligationRow
