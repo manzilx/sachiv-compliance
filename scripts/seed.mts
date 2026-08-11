@@ -1,7 +1,11 @@
 /**
- * Demo seed. Three companies chosen so that every branch of the rule engine has something
+ * Demo seed. Four companies chosen so that every branch of the rule engine has something
  * to show: a small private company, an unlisted public company that crosses most of the
- * Rule 6 / Rule 9 thresholds, and a One Person Company that is exempt from the AGM.
+ * Rule 6 / Rule 9 thresholds, a One Person Company that is exempt from the AGM (this engine
+ * covers Companies Act 2013 entities only — an LLP or a foreign-style LLC is a different Act
+ * entirely and out of scope; OPC is the nearest domestic single-member analogue), and a
+ * micro-enterprise private company so the MSME-1 filing shows up on a small company too, not
+ * only on the large public one.
  *
  *   npm run seed          — insert only if the database is empty
  *   npm run seed:reset    — wipe and re-insert
@@ -436,6 +440,120 @@ for (const definition of REGISTER_CATALOGUE) {
     registerCode: definition.code,
     isMaintained: true,
     lastUpdatedDate: "2026-04-01",
+    keptAt: "Registered office",
+    notes: ""
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* 4. Micro enterprise (Udyam-registered) — small private company,     */
+/*    MSME-1 demonstrated from the small-company side, not just the    */
+/*    public company above.                                            */
+/* ------------------------------------------------------------------ */
+
+const anvi = createCompany({
+  ...base,
+  cin: "U29253GJ2016PTC115678",
+  name: "Anvi Fasteners Private Limited",
+  companyClass: "private",
+  incorporationDate: "2016-11-10",
+  paidUpCapitalInr: 25 * LAKH,
+  turnoverInr: 3.2 * CRORE,
+  netWorthInr: 60 * LAKH,
+  netProfitInr: 22 * LAKH,
+  outstandingLoansDebenturesDepositsInr: 40 * LAKH,
+  bankBorrowingsInr: 35 * LAKH,
+  numberOfMembers: 3,
+  hasMsmeDuesBeyond45Days: true,
+  registeredOfficeState: "Gujarat",
+  registeredOfficeCity: "Rajkot"
+});
+
+for (const d of [
+  { din: "06655221", name: "Bhavesh Anvi", designation: "managing-director" as const, appointmentDate: "2016-11-10" },
+  { din: "06655230", name: "Priya Anvi", designation: "director" as const, appointmentDate: "2016-11-10", isWoman: true }
+]) {
+  addDirector(anvi.id, d);
+}
+
+// s.173(5) relaxation applies (small company): two meetings a year, at least 90 days apart.
+for (const date of ["2025-04-18", "2025-10-22", "2026-05-06"]) {
+  createMeeting({
+    companyId: anvi.id,
+    meetingType: "board",
+    meetingDate: date,
+    noticeDate: new Date(new Date(date).getTime() - 7 * 86_400_000).toISOString().slice(0, 10),
+    attendeeCount: 2,
+    boardStrengthOnDate: 2,
+    independentDirectorsPresent: 0,
+    shorterNoticeConsentCount: null,
+    isAdjourned: false,
+    minutesEnteredDate: new Date(new Date(date).getTime() + 10 * 86_400_000).toISOString().slice(0, 10),
+    agenda: "Half-yearly board meeting under s.173(5); review of MSME payables ageing",
+    notes: ""
+  });
+}
+
+createMeeting({
+  companyId: anvi.id,
+  meetingType: "agm",
+  meetingDate: "2025-09-12",
+  noticeDate: "2025-08-19",
+  attendeeCount: 3,
+  boardStrengthOnDate: 2,
+  independentDirectorsPresent: 0,
+  shorterNoticeConsentCount: null,
+  isAdjourned: false,
+  minutesEnteredDate: "2025-09-30",
+  agenda: "Adoption of accounts for FY 2024-25; ratification of auditor",
+  notes: ""
+});
+
+const anviFee = normalFilingFeeInr(anvi.paidUpCapitalInr);
+
+upsertFiling({
+  companyId: anvi.id,
+  obligationId: null,
+  formCode: "AOC-4",
+  financialYearEnd: "2025-03-31",
+  eventId: null,
+  dueDate: "2025-10-12",
+  filedDate: "2025-10-08",
+  srn: "AD3390112",
+  status: "filed",
+  normalFeeInr: anviFee,
+  notes: ""
+});
+upsertFiling({
+  companyId: anvi.id,
+  obligationId: null,
+  formCode: "MGT-7A",
+  financialYearEnd: "2025-03-31",
+  eventId: null,
+  dueDate: "2025-11-11",
+  filedDate: "2025-11-05",
+  srn: "AD3391567",
+  status: "filed",
+  normalFeeInr: anviFee,
+  notes: ""
+});
+
+// Registered office moved within the same state — INC-22, still open.
+createEvent({
+  companyId: anvi.id,
+  eventType: "registered-office-changed",
+  eventDate: "2026-07-20",
+  description: "Registered office shifted from Gondal Road to the new GIDC Metoda unit, within Rajkot",
+  referenceId: null,
+  amountInr: null
+});
+
+for (const definition of REGISTER_CATALOGUE) {
+  upsertRegister({
+    companyId: anvi.id,
+    registerCode: definition.code,
+    isMaintained: true,
+    lastUpdatedDate: "2026-04-10",
     keptAt: "Registered office",
     notes: ""
   });

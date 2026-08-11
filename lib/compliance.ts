@@ -100,10 +100,15 @@ function matchFiling(obligation: Obligation, filings: Filing[]): Filing | null {
   const linked = filings.find((f) => f.obligationId === obligation.id);
   if (linked) return linked;
   if (!obligation.formCode) return null;
+  // formCode + financialYearEnd is normally a unique key for a company's obligations, but
+  // MSME-1 raises two obligations a year (the April–September and October–March halves)
+  // that share both — the due date is the only thing that tells them apart, so it must be
+  // part of the fallback match or filing one half silently marks the other filed too.
   return (
     filings.find(
       (f) =>
         f.formCode === obligation.formCode &&
+        f.dueDate === obligation.dueDate &&
         (obligation.eventId ? f.eventId === obligation.eventId : f.financialYearEnd === obligation.financialYearEnd)
     ) ?? null
   );
