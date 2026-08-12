@@ -162,9 +162,20 @@ export function CompanyWizard() {
       meetings,
       filings: [],
       registers: [],
+      kmp: kmp
+        .filter((k) => k.name.trim().length >= 2)
+        .map((k, i) => ({
+          id: `preview-kmp-${i}`,
+          companyId: "preview",
+          name: k.name,
+          role: k.role,
+          appointmentDate: k.appointmentDate,
+          cessationDate: null,
+          membershipNumber: k.membershipNumber || null
+        })),
       financialYearEnds: recentFinancialYearEnds(candidate, todayIso())
     });
-  }, [step, candidate, lastAgmDate, boardMeetingDates]);
+  }, [step, candidate, lastAgmDate, boardMeetingDates, kmp]);
 
   function stepError(): string | null {
     if (step === 0) {

@@ -129,6 +129,29 @@ describe("readiness journey", () => {
     expect(board.blockers).toEqual(["Only two board meetings held"]);
   });
 
+  it("blocks the board phase on a missing CFO and routes the signature duty to the annual cycle", () => {
+    const phases = buildJourney({
+      profile,
+      statuses: [
+        makeStatus({
+          id: "cfo-sign",
+          guidanceKey: "cfo-sign-financials",
+          formCode: null,
+          source: "governance",
+          state: "upcoming",
+          title: "Obtain the CFO's signature on the financial statements"
+        })
+      ],
+      findings: [
+        makeFinding({ key: "cfo-missing", title: "Chief Financial Officer required but not in office", severity: "high" }),
+        makeFinding({ key: "kmp-complete", title: "Whole-time key managerial personnel in office", severity: "low" })
+      ]
+    });
+    expect(phase(phases, "board").blockers).toEqual(["Chief Financial Officer required but not in office"]);
+    expect(phase(phases, "annual").applicableCount).toBe(1);
+    expect(phase(phases, "annual").blockers).toEqual([]);
+  });
+
   it("an empty phase reads 100% — nothing owed is fully done", () => {
     const phases = buildJourney({ profile, statuses: [], findings: [] });
     expect(phase(phases, "incorporation").pct).toBe(100);

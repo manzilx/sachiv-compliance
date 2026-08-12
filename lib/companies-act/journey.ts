@@ -45,6 +45,7 @@ const PHASE_BY_KEY: Record<string, JourneyPhaseKey> = {
 
   "mbp-1": "board",
   "dir-8": "board",
+  "cfo-sign-financials": "annual",
 
   agm: "annual",
   "opc-financials": "annual",
@@ -88,7 +89,11 @@ const BOARD_FINDING_PREFIXES = [
   "kyc-",
   "resident-director",
   "woman-director",
-  "independent-directors"
+  "independent-directors",
+  "cfo-",
+  "cs-missing",
+  "md-ceo-missing",
+  "kmp-"
 ];
 const ANNUAL_FINDING_PREFIXES = ["agm-"];
 const REGISTER_FINDING_PREFIX = "register-";
