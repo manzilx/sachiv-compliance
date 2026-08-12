@@ -1,0 +1,28 @@
+# Sachiv — AI Statutory Compliance (Companies Act, 2013)
+
+Single Next.js 15 (App Router, React 19) app in TypeScript. Embedded SQLite via
+`better-sqlite3`. No separate backend, no Docker, no external database.
+
+See `README.md` and `package.json` scripts for the canonical command list.
+
+## Cursor Cloud specific instructions
+
+The update script runs `npm install`, so dependencies (including the native
+`better-sqlite3` build) are already in place when a session starts.
+
+- Dev server runs on the non-standard port **3459** (not 3000). `npm run dev`
+  first kills whatever holds port 3459 (`lsof -ti :3459 | xargs kill -9`) and
+  then starts `next dev -p 3459`. Open http://localhost:3459/.
+- The database and uploads live under `./data/` (gitignored) and are created on
+  first access — they do **not** persist on a fresh VM. Run `npm run seed` to
+  load three demo companies for end-to-end exploration (`seed` only inserts when
+  the DB is empty; use `npm run seed:reset` to wipe and reseed). The update
+  script intentionally does not seed, so seed manually when you need demo data.
+- There is no ESLint. The "lint" gate is `npm run check` (`tsc --noEmit`).
+  Tests are `npm test` (Vitest). `npm run verify` = check + test + build.
+- `npm run build` writes to `.next-build` while `npm run dev` uses `.next`
+  (separate dirs via `NEXT_DIST_DIR`), so building does not disturb a running
+  dev server.
+- AI advisor/drafting are optional. Without `DEEPSEEK_API_KEY` (set in `.env`,
+  see `.env.example`) every AI surface falls back to deterministic rule-engine
+  output, so the app is fully usable with no key.
