@@ -20,8 +20,8 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
       <div className="page-head">
         <div className="inline" style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
           <div>
-            <div className="inline" style={{ marginBottom: 2 }}>
-              <Link href="/" className="faint" style={{ fontSize: 12 }}>
+            <div className="inline" style={{ marginBottom: 6 }}>
+              <Link href="/" className="faint" style={{ fontSize: 12.5 }}>
                 ← Portfolio
               </Link>
             </div>
@@ -31,12 +31,10 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
               {company.incorporationDate} · {company.registeredOfficeCity}, {company.registeredOfficeState}
             </p>
           </div>
-          <div className="inline">
+          <div className="health-mark">
             <div className="right">
               <div className="stat-label">Health</div>
-              <div className="num" style={{ fontSize: 18, fontWeight: 700 }}>
-                {snapshot.healthScore}/100
-              </div>
+              <div className="health-score">{snapshot.healthScore}</div>
             </div>
             <span className={`grade grade-${snapshot.healthGrade}`}>{snapshot.healthGrade}</span>
           </div>

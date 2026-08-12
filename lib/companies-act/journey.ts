@@ -70,7 +70,8 @@ const PHASE_BY_KEY: Record<string, JourneyPhaseKey> = {
   "CRA-2": "periodic"
 };
 
-function phaseFor(status: ObligationStatus): JourneyPhaseKey {
+/** Map one obligation onto its playbook chapter. Exported so the workspace can group methods. */
+export function phaseFor(status: ObligationStatus): JourneyPhaseKey {
   const mapped = PHASE_BY_KEY[status.guidanceKey];
   if (mapped) return mapped;
   // Event-triggered work not claimed above — DIR-12, CHG-1, MGT-14, kmp-vacancy and the

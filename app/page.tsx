@@ -26,20 +26,22 @@ export default function PortfolioPage() {
     <>
       <div className="page-head">
         <div className="inline" style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
-          <h1>Portfolio</h1>
+          <div>
+            <div className="eyebrow">Practice briefing</div>
+            <h1>Portfolio</h1>
+          </div>
           <div className="inline">
             <a className="linklike" href="/api/calendar.ics" title="Every open due date across all companies, with 7-day reminders">
               Export all calendars (.ics)
             </a>
             <Link href="/companies/new" className="button-link">
-              + New company
+              New company
             </Link>
           </div>
         </div>
         <p className="subtitle">
-          Statutory position of every company on the books as at <strong>{asOf}</strong>. Every date and figure below is
-          computed from the Companies Act, 2013 and the rules made under it — open a company to see the provision behind
-          each one.
+          Statutory position of every company on the books as at <strong>{asOf}</strong>. Open a company to work its
+          playbook — the method behind each filing, ticked as you go.
         </p>
       </div>
 
@@ -79,77 +81,58 @@ export default function PortfolioPage() {
           </div>
 
           <div className="section">
-            <div className="eyebrow">Companies, worst first</div>
-            <div className="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Company</th>
-                    <th>Class</th>
-                    <th className="right">Health</th>
-                    <th className="right">Overdue</th>
-                    <th className="right">Due 30d</th>
-                    <th className="right">Findings</th>
-                    <th className="right">Exposure</th>
-                    <th>Start here</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {attention.map((row) => (
-                    <tr key={row.company.id}>
-                      <td>
-                        <div className="stack">
-                          <Link href={`/companies/${row.company.id}`} style={{ fontWeight: 600 }}>
-                            {row.company.name}
-                          </Link>
-                          <span className="mono faint">{row.company.cin}</span>
-                        </div>
-                      </td>
-                      <td className="muted">{describeCompanyClass(row.company)}</td>
-                      <td className="right">
-                        <div className="inline" style={{ justifyContent: "flex-end" }}>
-                          <span className="num muted">{row.healthScore}</span>
-                          <span className={`grade grade-${row.healthGrade}`}>{row.healthGrade}</span>
-                        </div>
-                      </td>
-                      <td className="right num">
-                        {row.overdueCount ? <span className="badge badge-critical">{row.overdueCount}</span> : <span className="faint">—</span>}
-                      </td>
-                      <td className="right num">
-                        {row.dueSoonCount ? <span className="badge badge-high">{row.dueSoonCount}</span> : <span className="faint">—</span>}
-                      </td>
-                      <td className="right num">
-                        {row.criticalFindings ? (
-                          <span className="badge badge-critical">{row.criticalFindings} critical</span>
-                        ) : (
-                          <span className="faint">—</span>
-                        )}
-                      </td>
-                      <td className="right num">
-                        {row.totalAdditionalFeeInr + row.totalCompanyPenaltyInr > 0 ? (
-                          <span className="stack">
-                            <span>{formatInr(row.totalAdditionalFeeInr + row.totalCompanyPenaltyInr)}</span>
-                            <span className="faint" style={{ fontSize: 11 }}>
-                              fee {formatInr(row.totalAdditionalFeeInr)}
-                            </span>
-                          </span>
-                        ) : (
-                          <span className="faint">—</span>
-                        )}
-                      </td>
-                      <td style={{ maxWidth: 260 }}>
-                        {row.nextAction ? (
-                          <span className="portfolio-action" data-severity={row.nextAction.severity}>
-                            {row.nextAction.title}
-                          </span>
-                        ) : (
-                          <span className="faint">all clear</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="eyebrow">Worst first</div>
+            <div className="briefing-grid">
+              {attention.map((row) => (
+                <Link key={row.company.id} href={`/companies/${row.company.id}`} className="briefing-card">
+                  <div className="briefing-top">
+                    <div>
+                      <div className="briefing-name">{row.company.name}</div>
+                      <div className="mono faint" style={{ marginTop: 4 }}>
+                        {row.company.cin}
+                      </div>
+                      <div className="faint" style={{ fontSize: 12.5, marginTop: 2 }}>
+                        {describeCompanyClass(row.company)}
+                      </div>
+                    </div>
+                    <div className="health-mark">
+                      <span className="health-score">{row.healthScore}</span>
+                      <span className={`grade grade-${row.healthGrade}`}>{row.healthGrade}</span>
+                    </div>
+                  </div>
+                  <div className="briefing-metrics">
+                    <div>
+                      <div className="briefing-metric-label">Overdue</div>
+                      <div className="num" style={{ color: row.overdueCount ? "var(--critical)" : undefined }}>
+                        {row.overdueCount || "—"}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="briefing-metric-label">Due 30d</div>
+                      <div className="num" style={{ color: row.dueSoonCount ? "var(--high)" : undefined }}>
+                        {row.dueSoonCount || "—"}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="briefing-metric-label">Exposure</div>
+                      <div className="num">
+                        {row.totalAdditionalFeeInr + row.totalCompanyPenaltyInr > 0
+                          ? formatInr(row.totalAdditionalFeeInr + row.totalCompanyPenaltyInr)
+                          : "—"}
+                      </div>
+                    </div>
+                  </div>
+                  {row.nextAction ? (
+                    <div className="briefing-next" data-severity={row.nextAction.severity}>
+                      {row.nextAction.title}
+                    </div>
+                  ) : (
+                    <div className="briefing-next" data-severity="none">
+                      All clear
+                    </div>
+                  )}
+                </Link>
+              ))}
             </div>
           </div>
         </>

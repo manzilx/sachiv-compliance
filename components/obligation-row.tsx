@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { PlaybookMethod } from "@/components/playbook-method";
 import { formatInr } from "@/lib/companies-act/classification";
 import { todayIso } from "@/lib/companies-act/dates";
 import { getPlaybook, playbookStepProgress } from "@/lib/companies-act/playbook";
@@ -21,7 +22,8 @@ export function ObligationRow({
   companyId,
   onUpdate,
   evidenceCount = 0,
-  completedSteps = []
+  completedSteps = [],
+  variant = "compact"
 }: {
   obligation: ObligationStatus;
   companyId: string;
@@ -30,18 +32,21 @@ export function ObligationRow({
   evidenceCount?: number;
   /** Ticked method-step indices from the playbook checklist. */
   completedSteps?: number[];
+  /** Playbook variant keeps the method open; compact hides it behind a toggle. */
+  variant?: "playbook" | "compact";
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [filedDate, setFiledDate] = useState(todayIso());
   const [srn, setSrn] = useState("");
   const [open, setOpen] = useState(false);
-  const [guideOpen, setGuideOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(variant === "playbook");
   const [stepBusy, setStepBusy] = useState<number | null>(null);
 
   const playbook = getPlaybook(obligation.guidanceKey);
   const progress = playbook ? playbookStepProgress(playbook, completedSteps) : null;
   const open_ = obligation.state !== "completed" && obligation.state !== "not-applicable";
+  const methodOpen = variant === "playbook" ? Boolean(playbook) : guideOpen && Boolean(playbook);
 
   async function toggleStep(stepIndex: number, done: boolean) {
     setStepBusy(stepIndex);
@@ -89,7 +94,7 @@ export function ObligationRow({
   }
 
   return (
-    <div className="ob">
+    <div className="ob" data-variant={variant} data-state={obligation.state}>
       <div className="ob-rail" data-state={obligation.state} />
       <div className="ob-body">
         <div className="ob-title">
@@ -105,6 +110,11 @@ export function ObligationRow({
           {evidenceCount > 0 ? (
             <span className="badge badge-neutral" title="Documents attached as evidence">
               {evidenceCount} doc{evidenceCount === 1 ? "" : "s"}
+            </span>
+          ) : null}
+          {progress && progress.totalSteps > 0 ? (
+            <span className="guide-progress" data-complete={progress.doneCount === progress.totalSteps}>
+              {progress.doneCount}/{progress.totalSteps}
             </span>
           ) : null}
         </div>
@@ -130,9 +140,9 @@ export function ObligationRow({
               {c.provision}
             </span>
           ))}
-          {playbook ? (
+          {playbook && variant === "compact" ? (
             <button className="guide-toggle" onClick={() => setGuideOpen(!guideOpen)}>
-              {guideOpen ? "Hide the method" : "Why & how"}
+              {guideOpen ? "Hide the method" : "Open the method"}
               {progress && progress.doneCount > 0 ? (
                 <span className="guide-progress" data-complete={progress.doneCount === progress.totalSteps}>
                   {progress.doneCount}/{progress.totalSteps}
@@ -142,79 +152,14 @@ export function ObligationRow({
           ) : null}
         </div>
 
-        {guideOpen && playbook ? (
-          <div className="guide">
-            <div className="guide-block">
-              <div className="guide-label">Why it matters</div>
-              <p>{playbook.whyItMatters}</p>
-            </div>
-            <div className="guide-block">
-              <div className="guide-label">If it slips</div>
-              <p>{playbook.consequenceOfDefault}</p>
-            </div>
-            {playbook.prerequisites.length > 0 ? (
-              <div className="guide-block">
-                <div className="guide-label">Before anything can be filed</div>
-                <ul>
-                  {playbook.prerequisites.map((p, i) => (
-                    <li key={i}>{p}</li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-            <div className="guide-block">
-              <div className="guide-label">
-                The method{progress ? ` — ${progress.doneCount} of ${progress.totalSteps} done` : ""}
-              </div>
-              <ol className="guide-steps">
-                {playbook.steps.map((step, i) => {
-                  const done = progress?.done.has(i) ?? false;
-                  return (
-                    <li key={i} data-done={done}>
-                      {open_ ? (
-                        <input
-                          type="checkbox"
-                          className="guide-step-tick"
-                          checked={done}
-                          disabled={stepBusy !== null}
-                          onChange={(e) => void toggleStep(i, e.target.checked)}
-                          title={done ? "Reopen this step" : "Mark this step done"}
-                        />
-                      ) : null}
-                      <strong>{step.title}.</strong> {step.detail}{" "}
-                      <span className="guide-produces">→ {step.produces}</span>
-                      {stepBusy === i ? <span className="spinner" style={{ marginLeft: 6 }} /> : null}
-                    </li>
-                  );
-                })}
-              </ol>
-            </div>
-            {playbook.attachments.length > 0 ? (
-              <div className="guide-block">
-                <div className="guide-label">Goes with the form</div>
-                <ul>
-                  {playbook.attachments.map((a, i) => (
-                    <li key={i}>{a}</li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-            <div className="guide-block">
-              <div className="guide-label">Who signs</div>
-              <p>{playbook.whoSigns}</p>
-            </div>
-            {playbook.commonMistakes.length > 0 ? (
-              <div className="guide-block">
-                <div className="guide-label">Common mistakes</div>
-                <ul>
-                  {playbook.commonMistakes.map((m, i) => (
-                    <li key={i}>{m}</li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-            <div className="guide-refs">{playbook.references.join(" · ")}</div>
-          </div>
+        {methodOpen && playbook ? (
+          <PlaybookMethod
+            playbook={playbook}
+            completedSteps={completedSteps}
+            interactive={open_}
+            busyIndex={stepBusy}
+            onToggle={(i, done) => void toggleStep(i, done)}
+          />
         ) : null}
 
         {open ? (

@@ -15,7 +15,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="shell">
       <header className="appbar">
         <Link href="/" className="brand">
-          सचिव <span>STATUTORY COMPLIANCE · COMPANIES ACT, 2013</span>
+          सचिव <span>Companies Act, 2013</span>
         </Link>
         <nav className="appnav">
           {NAV.map((item) => (
