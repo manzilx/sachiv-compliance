@@ -119,10 +119,14 @@ export function ObligationRow({
           ) : null}
         </div>
 
-        <div className="ob-meta">
-          Due <strong>{obligation.dueDate}</strong> · {obligation.description}
-        </div>
-        <div className="ob-basis">{obligation.dueDateBasis}</div>
+        {variant === "compact" ? (
+          <>
+            <div className="ob-meta">
+              Due <strong>{obligation.dueDate}</strong> · {obligation.description}
+            </div>
+            <div className="ob-basis">{obligation.dueDateBasis}</div>
+          </>
+        ) : null}
 
         {obligation.exposure ? (
           <div className="ob-exposure">
@@ -142,7 +146,7 @@ export function ObligationRow({
           ))}
           {playbook && variant === "compact" ? (
             <button className="guide-toggle" onClick={() => setGuideOpen(!guideOpen)}>
-              {guideOpen ? "Hide the method" : "Open the method"}
+              {guideOpen ? "Hide the coach" : "Work this method"}
               {progress && progress.doneCount > 0 ? (
                 <span className="guide-progress" data-complete={progress.doneCount === progress.totalSteps}>
                   {progress.doneCount}/{progress.totalSteps}
@@ -159,6 +163,7 @@ export function ObligationRow({
             interactive={open_}
             busyIndex={stepBusy}
             onToggle={(i, done) => void toggleStep(i, done)}
+            onAllDone={() => setOpen(true)}
           />
         ) : null}
 

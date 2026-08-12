@@ -1,7 +1,8 @@
 "use client";
 
 /**
- * The "Start here" opener — the single method the cascade chose, rendered as a playbook card.
+ * Today's method — one obligation, coached one beat at a time. The ranking engine still
+ * picks the winner; this panel no longer dumps the method as a list to read.
  */
 
 import { useState } from "react";
@@ -18,15 +19,16 @@ export function NextActionPanel({
   companyId,
   completedSteps = [],
   onUpdate,
-  onOpenChapter
+  onOpenChapter,
+  onMarkFiled
 }: {
   action: NextAction | null;
   obligation?: ObligationStatus;
   companyId?: string;
-  /** Ticked step indices from the winning obligation's playbook checklist. */
   completedSteps?: number[];
   onUpdate?: (context: CompanyContext) => void;
   onOpenChapter?: () => void;
+  onMarkFiled?: () => void;
 }) {
   const [stepBusy, setStepBusy] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -58,19 +60,27 @@ export function NextActionPanel({
       <div className="na-panel" data-severity="none">
         <div className="na-eyebrow">Today&apos;s method</div>
         <div className="na-title">Nothing owed right now</div>
-        <div className="na-why">
-          Every obligation in the window is completed or recorded as not applicable. Record events as they happen — an
-          appointment, a charge, an allotment — and their filings will appear here.
-        </div>
+        <p className="na-why">
+          Record an event as it happens — an appointment, a charge, an allotment — and its method will open here.
+        </p>
       </div>
     );
   }
 
+  const dueChip = obligation
+    ? obligation.state === "overdue"
+      ? `${Math.abs(obligation.daysRemaining)} days overdue`
+      : `due ${obligation.dueDate} · ${obligation.daysRemaining}d`
+    : null;
+
   return (
     <div className="na-panel" data-severity={action.severity}>
       <div className="na-eyebrow">Today&apos;s method</div>
+      <div className="inline" style={{ gap: 10, marginBottom: 4 }}>
+        {obligation?.formCode ? <span className="badge badge-accent mono">{obligation.formCode}</span> : null}
+        {dueChip ? <span className={`badge ${action.severity === "critical" ? "badge-critical" : action.severity === "high" ? "badge-high" : "badge-neutral"}`}>{dueChip}</span> : null}
+      </div>
       <div className="na-title">{action.title}</div>
-      <div className="na-why">{action.why}</div>
       {playbook ? (
         <PlaybookMethod
           playbook={playbook}
@@ -78,22 +88,40 @@ export function NextActionPanel({
           interactive={Boolean(companyId && onUpdate && obligation && obligation.state !== "completed")}
           busyIndex={stepBusy}
           onToggle={(i, done) => void toggleStep(i, done)}
+          onAllDone={onMarkFiled}
         />
-      ) : action.steps.length > 0 ? (
-        <ol className="na-steps">
-          {action.steps.map((step, i) => (
-            <li key={i} data-done={completedSteps.includes(i)}>
-              {step}
-            </li>
-          ))}
-        </ol>
-      ) : null}
+      ) : (
+        <StepCoachFallback steps={action.steps} completedSteps={completedSteps} />
+      )}
       {error ? <div className="err">{error}</div> : null}
       {action.obligationId && onOpenChapter ? (
         <button className="na-open" onClick={onOpenChapter}>
           Open this chapter →
         </button>
       ) : null}
+    </div>
+  );
+}
+
+function StepCoachFallback({ steps, completedSteps }: { steps: string[]; completedSteps: number[] }) {
+  const firstOpen = steps.findIndex((_, i) => !completedSteps.includes(i));
+  const [cursor, setCursor] = useState(firstOpen === -1 ? 0 : firstOpen);
+  if (steps.length === 0) return null;
+  const step = steps[Math.min(cursor, steps.length - 1)];
+  return (
+    <div className="coach">
+      <div className="coach-kicker">
+        Beat {Math.min(cursor, steps.length - 1) + 1} of {steps.length}
+      </div>
+      <h3 className="coach-title">{step}</h3>
+      <div className="coach-actions">
+        <button className="primary" disabled={cursor >= steps.length - 1} onClick={() => setCursor((c) => c + 1)}>
+          Next beat →
+        </button>
+        <button disabled={cursor === 0} onClick={() => setCursor((c) => c - 1)}>
+          ← Back
+        </button>
+      </div>
     </div>
   );
 }

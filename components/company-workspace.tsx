@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { AdvisorPanel } from "@/components/advisor-panel";
 import { BoardPanel } from "@/components/board-panel";
@@ -97,6 +97,18 @@ export function CompanyWorkspace({ initialContext }: { initialContext: CompanyCo
     ? snapshot.statuses.find((s) => s.id === action.obligationId)
     : undefined;
 
+  const [focusId, setFocusId] = useState<string | null>(action?.obligationId ?? null);
+  const focusedOpen = chapterObligations.open.find((o) => o.id === focusId) ?? chapterObligations.open[0];
+
+  useEffect(() => {
+    if (!isPhase(view) || view === "registers") return;
+    if (winningObligation && phaseFor(winningObligation) === view) {
+      setFocusId(winningObligation.id);
+      return;
+    }
+    if (chapterObligations.open[0]) setFocusId(chapterObligations.open[0].id);
+  }, [view]);
+
   function renderObligation(o: ObligationStatus, variant: "playbook" | "compact") {
     return (
       <ObligationRow
@@ -163,22 +175,14 @@ export function CompanyWorkspace({ initialContext }: { initialContext: CompanyCo
       <div className="playbook-stage">
         {isPhase(view) ? (
           <>
-            {winningObligation && phaseFor(winningObligation) === view ? (
-              <NextActionPanel
-                action={action}
-                obligation={winningObligation}
-                companyId={company.id}
-                completedSteps={action?.obligationId ? context.playbookProgress[action.obligationId] ?? [] : []}
-                onUpdate={setContext}
-              />
-            ) : action ? (
-              <button className="na-jump" onClick={() => winningObligation && setView(phaseFor(winningObligation))}>
+            {action && winningObligation && phaseFor(winningObligation) !== view ? (
+              <button className="na-jump" onClick={() => setView(phaseFor(winningObligation))}>
                 <span className="na-eyebrow">Today&apos;s method is in another chapter</span>
                 <span className="na-title">{action.title}</span>
               </button>
-            ) : (
+            ) : !action ? (
               <NextActionPanel action={null} />
-            )}
+            ) : null}
 
             {chapter ? (
               <div className="chapter-head">
@@ -200,27 +204,40 @@ export function CompanyWorkspace({ initialContext }: { initialContext: CompanyCo
               </div>
             ) : null}
 
-            {chapter && chapter.blockers.length > 0 ? (
-              <ul className="journey-blockers chapter-blockers">
-                {chapter.blockers.map((blocker, i) => (
-                  <li key={i}>{blocker}</li>
-                ))}
-              </ul>
-            ) : null}
-
             {view === "registers" ? (
               <RegistersTable registers={registers} />
             ) : (
               <>
-                {chapterObligations.open.filter((o) => o.id !== action?.obligationId).length ? (
-                  <div className="method-list">
-                    {chapterObligations.open
-                      .filter((o) => o.id !== action?.obligationId)
-                      .map((o) => renderObligation(o, "playbook"))}
-                  </div>
-                ) : chapterObligations.open.length === 0 ? (
+                {chapterObligations.open.length ? (
+                  <>
+                    <div className="queue" role="listbox" aria-label="Open methods in this chapter">
+                      {chapterObligations.open.map((o) => (
+                        <button
+                          key={o.id}
+                          className="queue-chip"
+                          data-active={focusedOpen?.id === o.id}
+                          data-state={o.state}
+                          onClick={() => setFocusId(o.id)}
+                        >
+                          <span className="mono">{o.formCode ?? "duty"}</span>
+                          <span className="queue-chip-due">
+                            {o.state === "overdue" ? `${Math.abs(o.daysRemaining)}d late` : `${o.daysRemaining}d`}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                    {focusedOpen ? (
+                      <div className="method-list">
+                        {winningObligation?.id === focusedOpen.id ? (
+                          <div className="na-eyebrow">Today&apos;s method</div>
+                        ) : null}
+                        {renderObligation(focusedOpen, "playbook")}
+                      </div>
+                    ) : null}
+                  </>
+                ) : (
                   <div className="empty">Nothing open in this chapter.</div>
-                ) : null}
+                )}
                 {chapterObligations.done.length > 0 ? (
                   <Section title="Closed in this chapter" eyebrow={`${chapterObligations.done.length} item(s)`}>
                     {chapterObligations.done.map((o) => renderObligation(o, "compact"))}
