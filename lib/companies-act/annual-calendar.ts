@@ -43,6 +43,12 @@ export interface AnnualCalendarInput {
   isFirstAgm: boolean;
   /** True where the company has a subsidiary, associate or joint venture. */
   hasSubsidiaries: boolean;
+  /**
+   * True where a Chief Financial Officer is in office. s.134(1) makes the CFO a
+   * mandatory signatory on the financial statements wherever one is appointed — including
+   * a voluntary appointment below the s.203 threshold.
+   */
+  hasCfo?: boolean;
 }
 
 function obligationId(companyId: string, key: string, fyEnd: string): string {
@@ -68,7 +74,7 @@ function agmAnchor(input: AnnualCalendarInput): { date: string; projected: boole
 }
 
 export function buildAnnualObligations(input: AnnualCalendarInput): Obligation[] {
-  const { company, financialYearEnd, hasSubsidiaries } = input;
+  const { company, financialYearEnd, hasSubsidiaries, hasCfo } = input;
   const fyLabel = financialYearLabel(financialYearEnd);
   const fyEndYear = Number(financialYearEnd.slice(0, 4));
   const small = assessSmallCompany(company).isSmallCompany;
@@ -430,6 +436,24 @@ export function buildAnnualObligations(input: AnnualCalendarInput): Obligation[]
       : `Five months from the close of the financial year on ${financialYearEnd}.`,
     severity: "high"
   });
+
+  /* s.134(1) — the CFO signs wherever appointed, not only where s.203 mandated the office. */
+  if (hasCfo) {
+    push({
+      key: "cfo-sign-financials",
+      formCode: null,
+      source: "governance",
+      title: `Obtain the CFO's signature on the financial statements for ${fyLabel}`,
+      description:
+        "s.134(1) requires the financial statements, including the consolidated statements where they are prepared, to be signed by the Chief Financial Officer in addition to the directors, wherever a CFO is appointed. Until that signature exists AOC-4 cannot honestly go in. s.137(3) names the CFO as the officer in default on a missed filing — ₹10,000 plus ₹100 a day, capped at ₹50,000.",
+      citations: [cite("s.134(1)"), cite("s.137(3)")],
+      dueDate: requiresAgm(company) ? addDays(anchor.date, -21) : addMonths(financialYearEnd, 5),
+      dueDateBasis: requiresAgm(company)
+        ? `With the Board's report, at least 21 days before ${anchor.basis}, so the signed statements can be circulated under s.136.`
+        : `With the Board's report, five months from the close of the financial year on ${financialYearEnd}.`,
+      severity: "high"
+    });
+  }
 
   return out.sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.title.localeCompare(b.title));
 }

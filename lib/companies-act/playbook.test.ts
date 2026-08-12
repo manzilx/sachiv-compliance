@@ -7,7 +7,7 @@ import { makeCompany, makeEvent } from "@/lib/companies-act/test-fixtures";
 
 /** The recurring forms and duties the plan commits to covering. */
 const COMMITTED_FORMS = ["AOC-4", "MGT-7", "MGT-7A", "DIR-12", "ADT-1", "CHG-1", "MGT-14", "PAS-3", "DPT-3", "DIR-3 KYC", "INC-20A"];
-const COMMITTED_GOVERNANCE = ["agm", "mbp-1", "dir-8", "board-report"];
+const COMMITTED_GOVERNANCE = ["agm", "mbp-1", "dir-8", "board-report", "cfo-sign-financials"];
 
 describe("playbook coverage", () => {
   it("covers every committed form code and governance key", () => {
@@ -23,7 +23,8 @@ describe("playbook coverage", () => {
       agmDate: "2025-09-20",
       previousAgmDate: "2024-09-25",
       isFirstAgm: false,
-      hasSubsidiaries: true
+      hasSubsidiaries: true,
+      hasCfo: true
     });
     // Every committed key that the calendar emits must resolve through the emitted guidanceKey.
     const emitted = obligations.map((o) => o.guidanceKey);

@@ -75,6 +75,17 @@ describe("annual calendar — a private company", () => {
     expect(findKey(list, ":dir-8:")).toBeTruthy();
   });
 
+  it("raises the CFO signature duty only where a CFO is in office", () => {
+    expect(findKey(annual(), ":cfo-sign-financials:")).toBeFalsy();
+    const withCfo = annual(makeCompany(), { hasCfo: true });
+    const duty = findKey(withCfo, ":cfo-sign-financials:");
+    const report = findKey(withCfo, ":board-report:");
+    expect(duty).toBeTruthy();
+    expect(duty?.dueDate).toBe(report?.dueDate);
+    expect(duty?.citations.some((c) => c.provision === "s.134(1)")).toBe(true);
+    expect(duty?.description).toContain("s.137(3)");
+  });
+
   it("does not raise MGT-8 certification below the Rule 11(2) thresholds", () => {
     expect(findKey(annual(), ":mgt-8:")).toBeFalsy();
     expect(findKey(annual(makeCompany({ paidUpCapitalInr: 10 * CRORE })), ":mgt-8:")).toBeTruthy();
@@ -103,6 +114,12 @@ describe("annual calendar — a One Person Company", () => {
   it("raises no AGM obligation at all", () => {
     expect(findKey(annual(opc), ":agm:")).toBeFalsy();
     expect(findKey(annual(opc), ":opc-financials:")).toBeTruthy();
+  });
+
+  it("pins the CFO signature duty to five months from year end, with the Board's report", () => {
+    const list = annual(opc, { hasCfo: true });
+    expect(findKey(list, ":cfo-sign-financials:")?.dueDate).toBe(findKey(list, ":board-report:")?.dueDate);
+    expect(findKey(list, ":cfo-sign-financials:")?.dueDate).toBe("2025-08-31");
   });
 });
 

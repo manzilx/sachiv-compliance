@@ -9,6 +9,7 @@ import { assessSmallCompany, hasBoardMeetingRelaxation, requiresAgm } from "@/li
 import { assessAllApplicability } from "@/lib/companies-act/applicability";
 import { buildAnnualObligations } from "@/lib/companies-act/annual-calendar";
 import { assessDirectors } from "@/lib/companies-act/directors";
+import { assessKmp, hasActiveCfo } from "@/lib/companies-act/kmp";
 import { buildAllEventObligations, outerLimitForForm } from "@/lib/companies-act/event-obligations";
 import { agmWindow, assessAgm, assessBoardMeetings } from "@/lib/companies-act/meetings";
 import { computeExposure } from "@/lib/companies-act/penalties";
@@ -19,6 +20,7 @@ import type {
   ComplianceFinding,
   Director,
   Filing,
+  KeyManagerialPersonnel,
   Meeting,
   Obligation,
   ObligationSeverity,
@@ -50,6 +52,8 @@ export interface ComplianceInput {
   registers: RegisterRecord[];
   /** The board list, for the director-level checks; optional so calendar-only callers stay simple. */
   directors?: Director[];
+  /** The KMP list, for s.203 composition and the s.134(1) CFO signature duty. */
+  kmp?: KeyManagerialPersonnel[];
   /** Financial year ends to build the annual calendar for, newest last. */
   financialYearEnds: string[];
   asOf?: string;
@@ -69,6 +73,8 @@ function agmForYear(meetings: Meeting[], financialYearEnd: string): Meeting | nu
 export function buildObligations(input: ComplianceInput): Obligation[] {
   const { company, events, meetings, financialYearEnds } = input;
   const sortedYears = [...financialYearEnds].sort();
+  const asOf = input.asOf ?? todayIso();
+  const hasCfo = hasActiveCfo(input.kmp ?? [], asOf);
 
   const annual = sortedYears.flatMap((fyEnd, index) => {
     const agm = agmForYear(meetings, fyEnd);
@@ -82,7 +88,8 @@ export function buildObligations(input: ComplianceInput): Obligation[] {
       agmDate: agm?.meetingDate ?? null,
       previousAgmDate: previousAgm?.meetingDate ?? null,
       isFirstAgm: !anyEarlierAgm && !previousAgm,
-      hasSubsidiaries: company.isHoldingCompany
+      hasSubsidiaries: company.isHoldingCompany,
+      hasCfo
     });
   });
 
@@ -249,6 +256,9 @@ export function buildComplianceSnapshot(input: ComplianceInput): ComplianceSnaps
 
   /* Director-level checks — DSC validity, per-director KYC, residency, board composition. */
   findings.push(...assessDirectors({ company, directors: input.directors ?? [], asOf }));
+
+  /* KMP composition — s.203 held up against the people actually in office. */
+  findings.push(...assessKmp({ company, kmp: input.kmp ?? [], asOf }));
 
   /* Statutory registers. */
   for (const definition of registersFor(company)) {

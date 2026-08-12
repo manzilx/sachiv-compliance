@@ -730,6 +730,46 @@ const PLAYBOOKS: Record<string, Omit<ObligationPlaybook, "key">> = {
     references: ["s.134, Companies Act, 2013", "s.136(1)", "Rule 8, Companies (Accounts) Rules, 2014"]
   },
 
+  "cfo-sign-financials": {
+    whyItMatters:
+      "The CFO's signature is the Act's named finance attestation. s.134(1) puts it on the face of the financial statements wherever a CFO is appointed, and s.137(3) puts the officer-side penalty for a missed AOC-4 on the managing director and the CFO by name. Banks, auditors and the Registrar all read that signature as the person who will answer for the numbers.",
+    consequenceOfDefault:
+      "Without the CFO's signature the statements are not signed as s.134(1) requires, so AOC-4 cannot honestly be filed. s.137(3) then names the CFO as the officer in default: ₹10,000 plus ₹100 a day, capped at ₹50,000. Separately, s.128(6) puts a ₹50,000 penalty on the CFO for a failure to keep books of account. A false statement in those accounts is s.448.",
+    prerequisites: [
+      "Audited financial statements (and consolidated statements where s.129(3) applies) approved by the Board",
+      "A Chief Financial Officer in office — the duty follows the appointment, including a voluntary one below the s.203 threshold",
+      "The Company Secretary's signature in hand as well, where a CS is appointed"
+    ],
+    steps: [
+      {
+        title: "Get the Board's approval of the statements",
+        detail:
+          "s.134(1) is a sequence: the Board approves first, then the authorised directors, the CEO if a director, the CFO and the CS sign. Signing before the board meeting is the wrong order.",
+        produces: "Board resolution approving the financial statements"
+      },
+      {
+        title: "Obtain the CFO's signature under s.134(1)",
+        detail:
+          "The CFO signs the standalone statements and, where they are prepared, the consolidated statements. The CS signs at the same sitting where one is appointed. Keep the signed originals with the board papers — they are what the auditor and the AOC-4 attachment rest on.",
+        produces: "Financial statements signed by the CFO (and CS where appointed)"
+      },
+      {
+        title: "File with AOC-4",
+        detail:
+          "The signed statements go out to members 21 days before the AGM under s.136 and are attached to AOC-4. The CFO remains the named officer in default if that filing slips.",
+        produces: "Signed statements circulated and attached to AOC-4"
+      }
+    ],
+    attachments: [],
+    whoSigns: "The Chief Financial Officer, together with the directors required by s.134(1) and the Company Secretary where appointed.",
+    commonMistakes: [
+      "Treating the CFO's signature as optional on a private company because s.203 did not mandate the office — s.134(1) is 'wherever they are appointed'",
+      "Having the directors sign and filing AOC-4 while the CFO's signature is still outstanding",
+      "Signing the standalone statements and forgetting the consolidated set where s.129(3) applies"
+    ],
+    references: ["s.134(1), Companies Act, 2013", "s.137(3)", "s.128(6)", "s.448"]
+  },
+
   "first-board-meeting": {
     whyItMatters:
       "The first board meeting is where the company actually becomes operable: the first auditor, the bank account, the registered office, the share certificates and the statutory registers all start here. Everything a diligence review asks for from year one traces to this meeting's minutes.",
