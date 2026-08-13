@@ -125,6 +125,18 @@ export function PlaybookChrome({ children }: { children: ReactNode }) {
               <span className="toc-meta">{frame?.action ? "one filing, one beat" : "across the practice"}</span>
             </span>
           </TocButton>
+          <TocButton
+            active={onFile && view === "calendar"}
+            disabled={!activeId}
+            onClick={() => activeId && go(activeId, "calendar")}
+          >
+            <span className="toc-index">▦</span>
+            <span className="toc-copy">
+              <span className="toc-title">Calendar</span>
+              <span className="toc-meta">the diary for this file</span>
+            </span>
+            {frame && frame.fileCounts.calendar > 0 ? <span className="tab-count">{frame.fileCounts.calendar}</span> : null}
+          </TocButton>
           {chapters.map((phase, index) => {
             const key = PHASES[index];
             return (
@@ -197,9 +209,6 @@ export function PlaybookChrome({ children }: { children: ReactNode }) {
               onClick={() => activeId && go(activeId, item.id)}
             >
               <span className="toc-title">{item.label}</span>
-              {item.id === "calendar" && frame && frame.fileCounts.calendar > 0 ? (
-                <span className="tab-count">{frame.fileCounts.calendar}</span>
-              ) : null}
               {item.id === "findings" && frame && frame.fileCounts.findings > 0 ? (
                 <span className="tab-count">{frame.fileCounts.findings}</span>
               ) : null}

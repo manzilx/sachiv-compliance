@@ -47,7 +47,6 @@ export function CompanyWorkspace({ initialContext }: { initialContext: CompanyCo
   }
   const [advisorSeed, setAdvisorSeed] = useState<string | null>(null);
   const [draftSeed, setDraftSeed] = useState<{ type: DocumentType; subject: string; facts?: string } | null>(null);
-  const [calIndex, setCalIndex] = useState(0);
   const [findingIndex, setFindingIndex] = useState(0);
 
   const adverseFindings = useMemo(() => snapshot.findings.filter((f) => f.severity !== "low"), [snapshot.findings]);
@@ -217,16 +216,54 @@ export function CompanyWorkspace({ initialContext }: { initialContext: CompanyCo
         ) : null}
 
         {view === "calendar" && (
-          <CalendarDeck
-            overdue={snapshot.overdue}
-            dueSoon={snapshot.dueSoon}
-            upcoming={snapshot.upcoming}
-            completedCount={completed.length}
-            index={calIndex}
-            onIndex={setCalIndex}
-            companyId={company.id}
-            render={(o) => renderObligation(o, "playbook", true)}
-          />
+          <>
+            <div className="chapter-head">
+              <div>
+                <div className="eyebrow">The diary</div>
+                <h2 className="chapter-title">Calendar</h2>
+                <p className="chapter-covers">
+                  Every open due date on this file, worst first. Mark filed here; Today still coaches the next beat.
+                </p>
+              </div>
+              <div className="inline" style={{ gap: 16, flexWrap: "wrap" }}>
+                <a
+                  className="linklike"
+                  href={`/api/companies/${company.id}/calendar.ics`}
+                  title="Every open due date as an all-day event with a 7-day reminder"
+                >
+                  This file (.ics)
+                </a>
+                <a className="linklike" href="/api/calendar.ics" title="Every open due date across all companies">
+                  Whole practice (.ics)
+                </a>
+              </div>
+            </div>
+            <p className="faint" style={{ margin: "-8px 0 16px", fontSize: 12.5 }}>
+              {snapshot.overdue.length} overdue · {snapshot.dueSoon.length} due in 30 days · {snapshot.upcoming.length}{" "}
+              upcoming · {completed.length} filed
+            </p>
+            <Section title="Overdue" eyebrow={`${snapshot.overdue.length}`}>
+              {snapshot.overdue.length ? (
+                snapshot.overdue.map((o) => renderObligation(o, "compact"))
+              ) : (
+                <div className="empty">Nothing is overdue.</div>
+              )}
+            </Section>
+            <Section title="Due within 30 days" eyebrow={`${snapshot.dueSoon.length}`}>
+              {snapshot.dueSoon.length ? (
+                snapshot.dueSoon.map((o) => renderObligation(o, "compact"))
+              ) : (
+                <div className="empty">Nothing due in the next 30 days.</div>
+              )}
+            </Section>
+            <Section title="Upcoming" eyebrow={`${snapshot.upcoming.length}`}>
+              {snapshot.upcoming.length ? (
+                snapshot.upcoming.map((o) => renderObligation(o, "compact"))
+              ) : (
+                <div className="empty">Nothing further in the calendar window.</div>
+              )}
+            </Section>
+          </>
         )}
 
         {view === "findings" && (
@@ -453,48 +490,6 @@ function MethodPager({
         Next →
       </button>
     </div>
-  );
-}
-
-function CalendarDeck({
-  overdue,
-  dueSoon,
-  upcoming,
-  completedCount,
-  index,
-  onIndex,
-  companyId,
-  render
-}: {
-  overdue: ObligationStatus[];
-  dueSoon: ObligationStatus[];
-  upcoming: ObligationStatus[];
-  completedCount: number;
-  index: number;
-  onIndex: (n: number) => void;
-  companyId: string;
-  render: (o: ObligationStatus) => ReactNode;
-}) {
-  const items = [...overdue, ...dueSoon, ...upcoming];
-  const current = items[Math.min(index, Math.max(0, items.length - 1))];
-  return (
-    <>
-      <div className="inline" style={{ justifyContent: "space-between", marginBottom: 8 }}>
-        <MethodPager
-          index={items.length ? Math.min(index, items.length - 1) : 0}
-          total={items.length}
-          onPrev={() => onIndex(Math.max(0, index - 1))}
-          onNext={() => onIndex(Math.min(items.length - 1, index + 1))}
-        />
-        <a className="linklike" href={`/api/companies/${companyId}/calendar.ics`}>
-          Export (.ics)
-        </a>
-      </div>
-      {current ? render(current) : <div className="empty">Nothing open on the calendar.</div>}
-      <p className="faint" style={{ marginTop: 12, fontSize: 12.5 }}>
-        {overdue.length} overdue · {dueSoon.length} due in 30 days · {upcoming.length} upcoming · {completedCount} filed
-      </p>
-    </>
   );
 }
 

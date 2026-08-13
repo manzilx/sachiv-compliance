@@ -16,7 +16,6 @@ export const PHASE_TITLES: Record<JourneyPhaseKey, string> = {
 };
 
 export const FILE_NAV: { id: FileView; label: string }[] = [
-  { id: "calendar", label: "Calendar" },
   { id: "findings", label: "Findings" },
   { id: "applicability", label: "Applicability" },
   { id: "meetings", label: "Meetings" },
@@ -30,7 +29,7 @@ export const DESK_NAV: { id: DeskView; label: string }[] = [
   { id: "drafting", label: "Drafting" }
 ];
 
-const VIEWS = new Set<string>(["today", ...PHASES, ...FILE_NAV.map((i) => i.id), ...DESK_NAV.map((i) => i.id)]);
+const VIEWS = new Set<string>(["today", "calendar", ...PHASES, ...FILE_NAV.map((i) => i.id), ...DESK_NAV.map((i) => i.id)]);
 
 export function isPhase(view: ViewId): view is JourneyPhaseKey {
   return (PHASES as string[]).includes(view);

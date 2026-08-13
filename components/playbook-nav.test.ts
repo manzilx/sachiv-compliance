@@ -13,7 +13,7 @@ describe("playbook navigation", () => {
   it("opens Today without a query string and other surfaces with view=", () => {
     expect(playbookHref("co-1")).toBe("/companies/co-1");
     expect(playbookHref("co-1", "today")).toBe("/companies/co-1");
-    expect(playbookHref("co-1", "annual")).toBe("/companies/co-1?view=annual");
+    expect(playbookHref("co-1", "calendar")).toBe("/companies/co-1?view=calendar");
     expect(playbookHref("co-1", "advisor")).toBe("/companies/co-1?view=advisor");
   });
 
