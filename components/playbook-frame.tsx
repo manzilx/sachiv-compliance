@@ -101,9 +101,10 @@ export function PlaybookChrome({ children }: { children: ReactNode }) {
   }, [pathname]);
 
   const pathCompany = companyIdFromPath(pathname);
-  const activeId = pathCompany ?? frame?.companyId ?? companies[0]?.id ?? null;
+  const liveFrame = pathCompany && frame && frame.companyId !== pathCompany ? null : frame;
+  const activeId = pathCompany ?? liveFrame?.companyId ?? companies[0]?.id ?? null;
   const onFile = Boolean(pathCompany);
-  const chapters = PHASES.map((key) => frame?.journey.find((p) => p.key === key) ?? null);
+  const chapters = PHASES.map((key) => liveFrame?.journey.find((p) => p.key === key) ?? null);
 
   function go(companyId: string, next: ViewId) {
     router.push(playbookHref(companyId, next));
@@ -122,7 +123,7 @@ export function PlaybookChrome({ children }: { children: ReactNode }) {
             <span className="toc-index">●</span>
             <span className="toc-copy">
               <span className="toc-title">Today</span>
-              <span className="toc-meta">{frame?.action ? "one filing, one beat" : "across the practice"}</span>
+              <span className="toc-meta">{liveFrame?.action ? "one filing, one beat" : "across the practice"}</span>
             </span>
           </TocButton>
           <TocButton
@@ -135,7 +136,7 @@ export function PlaybookChrome({ children }: { children: ReactNode }) {
               <span className="toc-title">Calendar</span>
               <span className="toc-meta">day, week, month</span>
             </span>
-            {frame && frame.fileCounts.calendar > 0 ? <span className="tab-count">{frame.fileCounts.calendar}</span> : null}
+            {liveFrame && liveFrame.fileCounts.calendar > 0 ? <span className="tab-count">{liveFrame.fileCounts.calendar}</span> : null}
           </TocButton>
           {chapters.map((phase, index) => {
             const key = PHASES[index];
@@ -209,11 +210,11 @@ export function PlaybookChrome({ children }: { children: ReactNode }) {
               onClick={() => activeId && go(activeId, item.id)}
             >
               <span className="toc-title">{item.label}</span>
-              {item.id === "findings" && frame && frame.fileCounts.findings > 0 ? (
-                <span className="tab-count">{frame.fileCounts.findings}</span>
+              {item.id === "findings" && liveFrame && liveFrame.fileCounts.findings > 0 ? (
+                <span className="tab-count">{liveFrame.fileCounts.findings}</span>
               ) : null}
-              {item.id === "documents" && frame && frame.fileCounts.documents > 0 ? (
-                <span className="tab-count">{frame.fileCounts.documents}</span>
+              {item.id === "documents" && liveFrame && liveFrame.fileCounts.documents > 0 ? (
+                <span className="tab-count">{liveFrame.fileCounts.documents}</span>
               ) : null}
             </TocButton>
           ))}
