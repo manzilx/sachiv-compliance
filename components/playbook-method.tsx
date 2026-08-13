@@ -6,10 +6,10 @@
  * verb is "I did this" — never "please read this list".
  */
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 
 import type { ObligationPlaybook } from "@/lib/companies-act/playbook";
-import { playbookStepProgress } from "@/lib/companies-act/playbook";
+import { nextOpenStepIndex, playbookStepProgress } from "@/lib/companies-act/playbook";
 
 export function PlaybookMethod({
   playbook,
@@ -28,10 +28,7 @@ export function PlaybookMethod({
   onAllDone?: () => void;
 }) {
   const progress = playbookStepProgress(playbook, completedSteps);
-  const firstOpen = useMemo(() => {
-    const idx = playbook.steps.findIndex((_, i) => !progress.done.has(i));
-    return idx === -1 ? playbook.steps.length : idx;
-  }, [playbook.steps, progress.done]);
+  const firstOpen = nextOpenStepIndex(playbook, completedSteps) ?? playbook.steps.length;
 
   const [cursor, setCursor] = useState(firstOpen);
   const [aside, setAside] = useState<"why" | "slips" | "file" | "signs" | "watch" | null>(null);

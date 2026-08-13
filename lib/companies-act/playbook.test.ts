@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { buildAnnualObligations } from "@/lib/companies-act/annual-calendar";
 import { buildEventObligations } from "@/lib/companies-act/event-obligations";
-import { getPlaybook, PLAYBOOK_KEYS, playbookStepProgress } from "@/lib/companies-act/playbook";
+import { getPlaybook, nextOpenStepIndex, PLAYBOOK_KEYS, playbookStepProgress } from "@/lib/companies-act/playbook";
 import { makeCompany, makeEvent } from "@/lib/companies-act/test-fixtures";
 
 /** The recurring forms and duties the plan commits to covering. */
@@ -76,6 +76,13 @@ describe("playbook coverage", () => {
     const playbook = getPlaybook("ADT-1")!;
     const all = playbook.steps.map((_, i) => i);
     expect(playbookStepProgress(playbook, all).pct).toBe(100);
+    expect(nextOpenStepIndex(playbook, all)).toBeNull();
+  });
+
+  it("next open step is the first unticked beat", () => {
+    const playbook = getPlaybook("CHG-1")!;
+    expect(nextOpenStepIndex(playbook, [])).toBe(0);
+    expect(nextOpenStepIndex(playbook, [0])).toBe(1);
   });
 
   it("every playbook is structurally complete", () => {

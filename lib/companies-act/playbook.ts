@@ -877,3 +877,18 @@ export function playbookStepProgress(
     pct: total === 0 ? 0 : Math.round((done.size / total) * 100)
   };
 }
+
+/**
+ * The next unticked step the practitioner should do. Null once every step is done —
+ * the remaining work is to file, not to read the method again.
+ */
+export function nextOpenStepIndex(
+  playbook: ObligationPlaybook,
+  completedStepIndices: number[]
+): number | null {
+  const { done, totalSteps } = playbookStepProgress(playbook, completedStepIndices);
+  for (let i = 0; i < totalSteps; i++) {
+    if (!done.has(i)) return i;
+  }
+  return null;
+}
