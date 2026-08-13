@@ -133,7 +133,7 @@ export function PlaybookChrome({ children }: { children: ReactNode }) {
             <span className="toc-index">▦</span>
             <span className="toc-copy">
               <span className="toc-title">Calendar</span>
-              <span className="toc-meta">the diary for this file</span>
+              <span className="toc-meta">overdue, due, upcoming</span>
             </span>
             {frame && frame.fileCounts.calendar > 0 ? <span className="tab-count">{frame.fileCounts.calendar}</span> : null}
           </TocButton>

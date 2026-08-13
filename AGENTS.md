@@ -30,7 +30,7 @@ The update script runs `npm install`, so dependencies (including the native
   Reference, and new-company). `/` redirects to the worst company file.
   `/companies/new` is onboarding, not a file. Switch companies in the rail;
   `?view=` selects a chapter, file, or desk surface. Calendar sits under Today
-  in the rail (`?view=calendar`) and shows the full overdue / due-soon /
-  upcoming diary, not a one-item pager. Forms sits under Calendar
-  (`?view=forms`): sample secretarial drafts plus the MCA e-forms on this
-  file. Reference is `/reference`.
+  in the rail (`?view=calendar`) and shows overdue / due-soon / upcoming
+  rows plus the completed table, matching the original company calendar.
+  Forms sits under Calendar (`?view=forms`): sample secretarial drafts plus
+  the MCA e-forms on this file. Reference is `/reference`.

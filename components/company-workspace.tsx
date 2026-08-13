@@ -218,50 +218,101 @@ export function CompanyWorkspace({ initialContext }: { initialContext: CompanyCo
 
         {view === "calendar" && (
           <>
-            <div className="chapter-head">
-              <div>
-                <div className="eyebrow">The diary</div>
-                <h2 className="chapter-title">Calendar</h2>
-                <p className="chapter-covers">
-                  Every open due date on this file, worst first. Mark filed here; Today still coaches the next beat.
-                </p>
-              </div>
-              <div className="inline" style={{ gap: 16, flexWrap: "wrap" }}>
-                <a
-                  className="linklike"
-                  href={`/api/companies/${company.id}/calendar.ics`}
-                  title="Every open due date as an all-day event with a 7-day reminder"
-                >
-                  This file (.ics)
-                </a>
-                <a className="linklike" href="/api/calendar.ics" title="Every open due date across all companies">
-                  Whole practice (.ics)
-                </a>
-              </div>
+            <div className="inline" style={{ justifyContent: "flex-end", marginBottom: 8, gap: 16 }}>
+              <a
+                className="linklike"
+                href={`/api/companies/${company.id}/calendar.ics`}
+                title="Every open due date as an all-day event with a 7-day reminder"
+              >
+                Export to calendar (.ics)
+              </a>
+              <a className="linklike" href="/api/calendar.ics" title="Every open due date across all companies">
+                Whole practice (.ics)
+              </a>
             </div>
-            <p className="faint" style={{ margin: "-8px 0 16px", fontSize: 12.5 }}>
-              {snapshot.overdue.length} overdue · {snapshot.dueSoon.length} due in 30 days · {snapshot.upcoming.length}{" "}
-              upcoming · {completed.length} filed
-            </p>
-            <Section title="Overdue" eyebrow={`${snapshot.overdue.length}`}>
+            <Section title="Overdue" eyebrow={`${snapshot.overdue.length} item(s)`}>
               {snapshot.overdue.length ? (
-                snapshot.overdue.map((o) => renderObligation(o, "compact"))
+                snapshot.overdue.map((o) => (
+                  <ObligationRow
+                    key={o.id}
+                    obligation={o}
+                    companyId={company.id}
+                    onUpdate={setContext}
+                    evidenceCount={evidenceCounts.get(o.id) ?? 0}
+                    completedSteps={context.playbookProgress[o.id] ?? []}
+                  />
+                ))
               ) : (
                 <div className="empty">Nothing is overdue.</div>
               )}
             </Section>
-            <Section title="Due within 30 days" eyebrow={`${snapshot.dueSoon.length}`}>
+            <Section title="Due within 30 days" eyebrow={`${snapshot.dueSoon.length} item(s)`}>
               {snapshot.dueSoon.length ? (
-                snapshot.dueSoon.map((o) => renderObligation(o, "compact"))
+                snapshot.dueSoon.map((o) => (
+                  <ObligationRow
+                    key={o.id}
+                    obligation={o}
+                    companyId={company.id}
+                    onUpdate={setContext}
+                    evidenceCount={evidenceCounts.get(o.id) ?? 0}
+                    completedSteps={context.playbookProgress[o.id] ?? []}
+                  />
+                ))
               ) : (
-                <div className="empty">Nothing due in the next 30 days.</div>
+                <div className="empty">Nothing falls due in the next 30 days.</div>
               )}
             </Section>
-            <Section title="Upcoming" eyebrow={`${snapshot.upcoming.length}`}>
+            <Section title="Upcoming" eyebrow={`${snapshot.upcoming.length} item(s)`}>
               {snapshot.upcoming.length ? (
-                snapshot.upcoming.map((o) => renderObligation(o, "compact"))
+                snapshot.upcoming.map((o) => (
+                  <ObligationRow
+                    key={o.id}
+                    obligation={o}
+                    companyId={company.id}
+                    onUpdate={setContext}
+                    evidenceCount={evidenceCounts.get(o.id) ?? 0}
+                    completedSteps={context.playbookProgress[o.id] ?? []}
+                  />
+                ))
               ) : (
                 <div className="empty">Nothing further in the calendar window.</div>
+              )}
+            </Section>
+            <Section title="Completed" eyebrow={`${completed.length} item(s)`}>
+              {completed.length ? (
+                <div className="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Form</th>
+                        <th>Obligation</th>
+                        <th>Due</th>
+                        <th>Filed</th>
+                        <th>SRN</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {completed.map((o) => (
+                        <tr key={o.id}>
+                          <td className="mono">{o.formCode ?? "—"}</td>
+                          <td>{o.title}</td>
+                          <td className="num">{o.dueDate}</td>
+                          <td className="num">
+                            {o.filedDate}
+                            {o.exposure ? (
+                              <span className="badge badge-high" style={{ marginLeft: 6 }}>
+                                {o.exposure.daysLate}d late
+                              </span>
+                            ) : null}
+                          </td>
+                          <td className="mono faint">{o.srn ?? "—"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="empty">Nothing recorded as completed yet.</div>
               )}
             </Section>
           </>
