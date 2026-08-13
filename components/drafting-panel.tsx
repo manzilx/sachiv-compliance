@@ -5,16 +5,29 @@ import { useEffect, useState } from "react";
 import { Markdown } from "@/components/markdown";
 import { DOCUMENT_TYPES, type DocumentType } from "@/lib/document-types";
 
-export function DraftingPanel({ companyId }: { companyId: string }) {
-  const [documentType, setDocumentType] = useState<DocumentType>("board-meeting-notice");
-  const [subject, setSubject] = useState("");
+export function DraftingPanel({
+  companyId,
+  seed
+}: {
+  companyId: string;
+  seed?: { type: DocumentType; subject: string; facts?: string } | null;
+}) {
+  const [documentType, setDocumentType] = useState<DocumentType>(seed?.type ?? "board-meeting-notice");
+  const [subject, setSubject] = useState(seed?.subject ?? "");
   const [meetingDate, setMeetingDate] = useState("");
-  const [facts, setFacts] = useState("");
+  const [facts, setFacts] = useState(seed?.facts ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState<{ text: string; mode: string; provider: string } | null>(null);
   const [copied, setCopied] = useState(false);
   const [elapsed, setElapsed] = useState(0);
+
+  useEffect(() => {
+    if (!seed) return;
+    setDocumentType(seed.type);
+    setSubject(seed.subject);
+    if (seed.facts) setFacts(seed.facts);
+  }, [seed]);
 
   // A full document takes upwards of a minute to generate. Show the clock rather than a
   // bare spinner, so a long wait reads as progress instead of a hang.

@@ -2,13 +2,12 @@
 
 /**
  * One beat at a time. The playbook is a coach, not a document: the current step is the
- * whole screen, context (why, if it slips, who signs) sits behind a tap, and the primary
- * verb is "I did this" — never "please read this list".
+ * whole screen, context sits behind a tap, and the primary verb is "I did this".
  */
 
 import { useEffect, useState } from "react";
 
-import type { ObligationPlaybook } from "@/lib/companies-act/playbook";
+import type { ObligationPlaybook, PlaybookStep } from "@/lib/companies-act/playbook";
 import { nextOpenStepIndex, playbookStepProgress } from "@/lib/companies-act/playbook";
 
 export function PlaybookMethod({
@@ -17,15 +16,22 @@ export function PlaybookMethod({
   interactive,
   busyIndex,
   onToggle,
-  onAllDone
+  onAllDone,
+  onAsk,
+  onDraft,
+  draftLabel,
+  hotkeys = false
 }: {
   playbook: ObligationPlaybook;
   completedSteps: number[];
   interactive: boolean;
   busyIndex: number | null;
   onToggle?: (stepIndex: number, done: boolean) => void;
-  /** Fired when the last open step is ticked, so the parent can offer "mark filed". */
   onAllDone?: () => void;
+  onAsk?: (step: PlaybookStep) => void;
+  onDraft?: (step: PlaybookStep) => void;
+  draftLabel?: string;
+  hotkeys?: boolean;
 }) {
   const progress = playbookStepProgress(playbook, completedSteps);
   const firstOpen = nextOpenStepIndex(playbook, completedSteps) ?? playbook.steps.length;
@@ -45,7 +51,7 @@ export function PlaybookMethod({
     setCursor((c) => Math.max(0, Math.min(playbook.steps.length, c + delta)));
   }
 
-  async function completeCurrent() {
+  function completeCurrent() {
     if (!step || !interactive || !onToggle) return;
     if (!stepDone) onToggle(cursor, true);
     if (cursor === playbook.steps.length - 1) onAllDone?.();
@@ -56,6 +62,28 @@ export function PlaybookMethod({
     if (!step || !interactive || !onToggle) return;
     onToggle(cursor, false);
   }
+
+  useEffect(() => {
+    if (!hotkeys || !interactive) return;
+    function onKey(e: KeyboardEvent) {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable)) {
+        return;
+      }
+      if (e.key === "Enter" && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault();
+        completeCurrent();
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        go(1);
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        go(-1);
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [hotkeys, interactive, cursor, stepDone, busyIndex]);
 
   return (
     <div className="coach">
@@ -86,9 +114,15 @@ export function PlaybookMethod({
           </div>
           {interactive ? (
             <div className="coach-actions">
-              <button className="primary" disabled={busyIndex !== null} onClick={() => void completeCurrent()}>
+              <button className="primary" disabled={busyIndex !== null} onClick={() => completeCurrent()}>
                 {busyIndex === cursor ? <span className="spinner" /> : stepDone ? "Continue →" : "I did this"}
               </button>
+              {onDraft ? (
+                <button onClick={() => onDraft(step)}>{draftLabel ?? "Draft this"}</button>
+              ) : null}
+              {onAsk ? (
+                <button onClick={() => onAsk(step)}>Ask about this beat</button>
+              ) : null}
               {stepDone ? (
                 <button disabled={busyIndex !== null} onClick={reopenCurrent}>
                   Reopen this beat
@@ -103,14 +137,13 @@ export function PlaybookMethod({
               </button>
             </div>
           ) : null}
+          {hotkeys ? <div className="coach-keys">Enter confirms · ← → moves</div> : null}
         </>
       ) : (
         <>
           <div className="coach-kicker">Method complete</div>
           <h3 className="coach-title">Every beat is ticked</h3>
-          <p className="coach-detail">
-            The work is done on the file. Record the filing so the calendar closes this obligation.
-          </p>
+          <p className="coach-detail">Record the filing so the calendar closes this obligation.</p>
           {playbook.attachments.length > 0 ? (
             <div className="coach-chips">
               {playbook.attachments.map((a) => (
@@ -163,8 +196,6 @@ export function PlaybookMethod({
           <Watchouts items={playbook.commonMistakes} />
         </div>
       ) : null}
-
-      <div className="guide-refs">{playbook.references.join(" · ")}</div>
     </div>
   );
 }
@@ -185,7 +216,6 @@ function AsideButton({
   );
 }
 
-/** Tappable confirmations — not a list to read. Each item is a chip you flip. */
 function PrereqGate({ items }: { items: string[] }) {
   const [have, setHave] = useState<Set<number>>(new Set());
   if (items.length === 0) return <p>Nothing extra has to exist before this filing.</p>;

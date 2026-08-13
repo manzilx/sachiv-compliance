@@ -6,6 +6,7 @@ import { PlaybookMethod } from "@/components/playbook-method";
 import { formatInr } from "@/lib/companies-act/classification";
 import { todayIso } from "@/lib/companies-act/dates";
 import { getPlaybook, playbookStepProgress } from "@/lib/companies-act/playbook";
+import type { PlaybookStep } from "@/lib/companies-act/playbook";
 import type { CompanyContext } from "@/lib/repository";
 import type { ObligationStatus } from "@/lib/types";
 
@@ -23,7 +24,10 @@ export function ObligationRow({
   onUpdate,
   evidenceCount = 0,
   completedSteps = [],
-  variant = "compact"
+  variant = "compact",
+  hotkeys = false,
+  onAsk,
+  onDraft
 }: {
   obligation: ObligationStatus;
   companyId: string;
@@ -34,6 +38,9 @@ export function ObligationRow({
   completedSteps?: number[];
   /** Playbook variant keeps the method open; compact hides it behind a toggle. */
   variant?: "playbook" | "compact";
+  hotkeys?: boolean;
+  onAsk?: (step: PlaybookStep) => void;
+  onDraft?: (step: PlaybookStep) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -164,6 +171,9 @@ export function ObligationRow({
             busyIndex={stepBusy}
             onToggle={(i, done) => void toggleStep(i, done)}
             onAllDone={() => setOpen(true)}
+            onAsk={onAsk}
+            onDraft={onDraft}
+            hotkeys={hotkeys}
           />
         ) : null}
 

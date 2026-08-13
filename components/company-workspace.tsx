@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import type { ReactNode } from "react";
 
 import { AdvisorPanel } from "@/components/advisor-panel";
 import { BoardPanel } from "@/components/board-panel";
@@ -13,12 +14,16 @@ import { formatInr } from "@/lib/companies-act/classification";
 import { buildJourney, phaseFor, type JourneyPhaseKey } from "@/lib/companies-act/journey";
 import { REGISTER_CATALOGUE } from "@/lib/companies-act/registers";
 import { nextAction } from "@/lib/guidance";
+import type { NextAction } from "@/lib/guidance";
+import { advisorQuestionForBeat, draftForBeat, isDraftable } from "@/lib/playbook-actions";
+import type { DocumentType } from "@/lib/document-types";
+import type { PlaybookStep } from "@/lib/companies-act/playbook";
 import type { CompanyContext } from "@/lib/repository";
-import type { ObligationSeverity, ObligationStatus } from "@/lib/types";
+import type { ComplianceFinding, ObligationSeverity, ObligationStatus } from "@/lib/types";
 
 type FileView = "calendar" | "findings" | "applicability" | "meetings" | "board" | "events" | "documents";
 type DeskView = "advisor" | "drafting";
-type ViewId = JourneyPhaseKey | FileView | DeskView;
+type ViewId = "today" | JourneyPhaseKey | FileView | DeskView;
 
 const PHASES: JourneyPhaseKey[] = ["incorporation", "board", "annual", "periodic", "events", "registers"];
 
@@ -48,21 +53,17 @@ function isPhase(view: ViewId): view is JourneyPhaseKey {
   return (PHASES as string[]).includes(view);
 }
 
-function defaultChapter(statuses: ObligationStatus[], obligationId: string | null | undefined): JourneyPhaseKey {
-  if (obligationId) {
-    const match = statuses.find((s) => s.id === obligationId);
-    if (match) return phaseFor(match);
-  }
-  return "annual";
-}
-
 export function CompanyWorkspace({ initialContext }: { initialContext: CompanyContext }) {
   const [context, setContext] = useState(initialContext);
   const { company, snapshot, meetings, events, registers, directors, kmp, documents } = context;
 
   const action = useMemo(() => nextAction(snapshot), [snapshot]);
   const journey = useMemo(() => buildJourney(snapshot), [snapshot]);
-  const [view, setView] = useState<ViewId>(() => defaultChapter(snapshot.statuses, action?.obligationId));
+  const [view, setView] = useState<ViewId>("today");
+  const [advisorSeed, setAdvisorSeed] = useState<string | null>(null);
+  const [draftSeed, setDraftSeed] = useState<{ type: DocumentType; subject: string; facts?: string } | null>(null);
+  const [calIndex, setCalIndex] = useState(0);
+  const [findingIndex, setFindingIndex] = useState(0);
 
   const adverseFindings = useMemo(() => snapshot.findings.filter((f) => f.severity !== "low"), [snapshot.findings]);
   const confirmations = useMemo(() => snapshot.findings.filter((f) => f.severity === "low"), [snapshot.findings]);
@@ -109,7 +110,20 @@ export function CompanyWorkspace({ initialContext }: { initialContext: CompanyCo
     if (chapterObligations.open[0]) setFocusId(chapterObligations.open[0].id);
   }, [view]);
 
-  function renderObligation(o: ObligationStatus, variant: "playbook" | "compact") {
+  function askAbout(obligation: ObligationStatus, step: PlaybookStep) {
+    setAdvisorSeed(advisorQuestionForBeat(obligation.title, step));
+    setView("advisor");
+  }
+
+  function draftBeat(obligation: ObligationStatus, step: PlaybookStep) {
+    const hint = draftForBeat(obligation.guidanceKey, step, obligation.title);
+    if (!hint) return;
+    setDraftSeed({ type: hint.type, subject: hint.subject, facts: step.detail });
+    setView("drafting");
+  }
+
+  function renderObligation(o: ObligationStatus, variant: "playbook" | "compact", hotkeys = false) {
+    const draftable = isDraftable(o.guidanceKey);
     return (
       <ObligationRow
         key={o.id}
@@ -119,6 +133,9 @@ export function CompanyWorkspace({ initialContext }: { initialContext: CompanyCo
         evidenceCount={evidenceCounts.get(o.id) ?? 0}
         completedSteps={context.playbookProgress[o.id] ?? []}
         variant={variant}
+        hotkeys={hotkeys}
+        onAsk={(step) => askAbout(o, step)}
+        onDraft={draftable ? (step) => draftBeat(o, step) : undefined}
       />
     );
   }
@@ -128,6 +145,13 @@ export function CompanyWorkspace({ initialContext }: { initialContext: CompanyCo
       <nav className="playbook-toc" aria-label="Playbook">
         <div className="toc-group">
           <div className="toc-label">The playbook</div>
+          <button className="toc-item" data-active={view === "today"} onClick={() => setView("today")}>
+            <span className="toc-index">●</span>
+            <span className="toc-copy">
+              <span className="toc-title">Today</span>
+              <span className="toc-meta">{action ? "one method, one beat" : "all clear"}</span>
+            </span>
+          </button>
           {journey.map((phase, index) => (
             <button
               key={phase.key}
@@ -173,6 +197,17 @@ export function CompanyWorkspace({ initialContext }: { initialContext: CompanyCo
       </nav>
 
       <div className="playbook-stage">
+        {view === "today" ? (
+          <TodaySession
+            action={action}
+            obligation={winningObligation}
+            render={() =>
+              winningObligation ? renderObligation(winningObligation, "playbook", true) : <NextActionPanel action={null} />
+            }
+            onJumpChapter={winningObligation ? () => setView(phaseFor(winningObligation)) : undefined}
+          />
+        ) : null}
+
         {isPhase(view) ? (
           <>
             {action && winningObligation && phaseFor(winningObligation) !== view ? (
@@ -210,38 +245,30 @@ export function CompanyWorkspace({ initialContext }: { initialContext: CompanyCo
               <>
                 {chapterObligations.open.length ? (
                   <>
-                    <div className="queue" role="listbox" aria-label="Open methods in this chapter">
-                      {chapterObligations.open.map((o) => (
-                        <button
-                          key={o.id}
-                          className="queue-chip"
-                          data-active={focusedOpen?.id === o.id}
-                          data-state={o.state}
-                          onClick={() => setFocusId(o.id)}
-                        >
-                          <span className="mono">{o.formCode ?? "duty"}</span>
-                          <span className="queue-chip-due">
-                            {o.state === "overdue" ? `${Math.abs(o.daysRemaining)}d late` : `${o.daysRemaining}d`}
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                    {focusedOpen ? (
-                      <div className="method-list">
-                        {winningObligation?.id === focusedOpen.id ? (
-                          <div className="na-eyebrow">Today&apos;s method</div>
-                        ) : null}
-                        {renderObligation(focusedOpen, "playbook")}
-                      </div>
-                    ) : null}
+                    <MethodPager
+                      index={Math.max(0, chapterObligations.open.findIndex((o) => o.id === focusedOpen?.id))}
+                      total={chapterObligations.open.length}
+                      onPrev={() => {
+                        const i = chapterObligations.open.findIndex((o) => o.id === focusedOpen?.id);
+                        if (i > 0) setFocusId(chapterObligations.open[i - 1].id);
+                      }}
+                      onNext={() => {
+                        const i = chapterObligations.open.findIndex((o) => o.id === focusedOpen?.id);
+                        if (i >= 0 && i < chapterObligations.open.length - 1) setFocusId(chapterObligations.open[i + 1].id);
+                      }}
+                    />
+                    {focusedOpen ? <div className="method-list">{renderObligation(focusedOpen, "playbook", true)}</div> : null}
                   </>
                 ) : (
                   <div className="empty">Nothing open in this chapter.</div>
                 )}
                 {chapterObligations.done.length > 0 ? (
-                  <Section title="Closed in this chapter" eyebrow={`${chapterObligations.done.length} item(s)`}>
+                  <details className="closed-pack">
+                    <summary>
+                      Closed in this chapter · {chapterObligations.done.length}
+                    </summary>
                     {chapterObligations.done.map((o) => renderObligation(o, "compact"))}
-                  </Section>
+                  </details>
                 ) : null}
               </>
             )}
@@ -249,101 +276,26 @@ export function CompanyWorkspace({ initialContext }: { initialContext: CompanyCo
         ) : null}
 
         {view === "calendar" && (
-          <>
-            <div className="inline" style={{ justifyContent: "flex-end", marginBottom: 8 }}>
-              <a className="linklike" href={`/api/companies/${company.id}/calendar.ics`} title="Every open due date as an all-day event with a 7-day reminder">
-                Export to calendar (.ics)
-              </a>
-            </div>
-            <Section title="Overdue" eyebrow={`${snapshot.overdue.length} item(s)`}>
-              {snapshot.overdue.length ? snapshot.overdue.map((o) => renderObligation(o, "compact")) : <div className="empty">Nothing is overdue.</div>}
-            </Section>
-            <Section title="Due within 30 days" eyebrow={`${snapshot.dueSoon.length} item(s)`}>
-              {snapshot.dueSoon.length ? snapshot.dueSoon.map((o) => renderObligation(o, "compact")) : <div className="empty">Nothing falls due in the next 30 days.</div>}
-            </Section>
-            <Section title="Upcoming" eyebrow={`${snapshot.upcoming.length} item(s)`}>
-              {snapshot.upcoming.length ? snapshot.upcoming.map((o) => renderObligation(o, "compact")) : <div className="empty">Nothing further in the calendar window.</div>}
-            </Section>
-            <Section title="Completed" eyebrow={`${completed.length} item(s)`}>
-              {completed.length ? (
-                <div className="table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Form</th>
-                        <th>Obligation</th>
-                        <th>Due</th>
-                        <th>Filed</th>
-                        <th>SRN</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {completed.map((o) => (
-                        <tr key={o.id}>
-                          <td className="mono">{o.formCode ?? "—"}</td>
-                          <td>{o.title}</td>
-                          <td className="num">{o.dueDate}</td>
-                          <td className="num">
-                            {o.filedDate}
-                            {o.exposure ? <span className="badge badge-high" style={{ marginLeft: 6 }}>{o.exposure.daysLate}d late</span> : null}
-                          </td>
-                          <td className="mono faint">{o.srn ?? "—"}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              ) : (
-                <div className="empty">Nothing recorded as completed yet.</div>
-              )}
-            </Section>
-          </>
+          <CalendarDeck
+            overdue={snapshot.overdue}
+            dueSoon={snapshot.dueSoon}
+            upcoming={snapshot.upcoming}
+            completedCount={completed.length}
+            index={calIndex}
+            onIndex={setCalIndex}
+            companyId={company.id}
+            render={(o) => renderObligation(o, "playbook", true)}
+          />
         )}
 
         {view === "findings" && (
-          <>
-            <Section title="Findings requiring action" eyebrow={`${adverseFindings.length} item(s)`}>
-              {adverseFindings.length ? (
-                <div className="card">
-                  {adverseFindings.map((f) => (
-                    <div key={f.key} className="finding">
-                      <div className="finding-title">
-                        <span className={severityClass[f.severity]}>{f.severity}</span>
-                        {f.title}
-                      </div>
-                      <div className="finding-detail">{f.detail}</div>
-                      <div className="cites">
-                        {f.citations.map((c, i) => (
-                          <span key={i} className="cite" title={c.instrument}>
-                            {c.provision}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="empty">No adverse findings.</div>
-              )}
-            </Section>
-            <Section title="Confirmed compliant" eyebrow={`${confirmations.length} check(s) passed`}>
-              {confirmations.length ? (
-                <div className="card">
-                  {confirmations.map((f) => (
-                    <div key={f.key} className="finding">
-                      <div className="finding-title">
-                        <span className="badge badge-good">ok</span>
-                        {f.title}
-                      </div>
-                      <div className="finding-detail">{f.detail}</div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="empty">No confirmations recorded.</div>
-              )}
-            </Section>
-          </>
+          <FindingsDeck
+            adverse={adverseFindings}
+            confirmations={confirmations}
+            index={findingIndex}
+            onIndex={setFindingIndex}
+            severityClass={severityClass}
+          />
         )}
 
         {view === "applicability" && (
@@ -486,9 +438,9 @@ export function CompanyWorkspace({ initialContext }: { initialContext: CompanyCo
           </Section>
         )}
 
-        {view === "advisor" && <AdvisorPanel companyId={company.id} companyName={company.name} />}
+        {view === "advisor" && <AdvisorPanel companyId={company.id} companyName={company.name} seedQuestion={advisorSeed} />}
 
-        {view === "drafting" && <DraftingPanel companyId={company.id} />}
+        {view === "drafting" && <DraftingPanel companyId={company.id} seed={draftSeed} />}
 
         {(view === "calendar" || view === "findings") && (snapshot.totalAdditionalFeeInr > 0 || snapshot.totalCompanyPenaltyInr > 0) ? (
           <div className="note note-warn">
@@ -501,6 +453,170 @@ export function CompanyWorkspace({ initialContext }: { initialContext: CompanyCo
         ) : null}
       </div>
     </div>
+  );
+}
+
+function TodaySession({
+  action,
+  obligation,
+  render,
+  onJumpChapter
+}: {
+  action: NextAction | null;
+  obligation?: ObligationStatus;
+  render: () => ReactNode;
+  onJumpChapter?: () => void;
+}) {
+  return (
+    <div className="session">
+      <div className="chapter-head">
+        <div>
+          <div className="eyebrow">Today</div>
+          <h2 className="chapter-title">{action ? action.title : "Nothing owed"}</h2>
+          <p className="chapter-covers">
+            {obligation
+              ? "One method. One beat. Confirm it, skip it, draft it, or ask — then the next one takes its place."
+              : "Record an event as it happens and its method will open here."}
+          </p>
+        </div>
+      </div>
+      {render()}
+      {onJumpChapter ? (
+        <button className="na-open" onClick={onJumpChapter}>
+          See it in its chapter →
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+function MethodPager({
+  index,
+  total,
+  onPrev,
+  onNext
+}: {
+  index: number;
+  total: number;
+  onPrev: () => void;
+  onNext: () => void;
+}) {
+  return (
+    <div className="method-pager">
+      <button disabled={index <= 0} onClick={onPrev}>
+        ← Previous method
+      </button>
+      <span className="method-pager-count">
+        Method {Math.min(index + 1, total)} of {total}
+      </span>
+      <button disabled={index >= total - 1} onClick={onNext}>
+        Next method →
+      </button>
+    </div>
+  );
+}
+
+function CalendarDeck({
+  overdue,
+  dueSoon,
+  upcoming,
+  completedCount,
+  index,
+  onIndex,
+  companyId,
+  render
+}: {
+  overdue: ObligationStatus[];
+  dueSoon: ObligationStatus[];
+  upcoming: ObligationStatus[];
+  completedCount: number;
+  index: number;
+  onIndex: (n: number) => void;
+  companyId: string;
+  render: (o: ObligationStatus) => ReactNode;
+}) {
+  const items = [...overdue, ...dueSoon, ...upcoming];
+  const current = items[Math.min(index, Math.max(0, items.length - 1))];
+  return (
+    <>
+      <div className="inline" style={{ justifyContent: "space-between", marginBottom: 8 }}>
+        <MethodPager
+          index={items.length ? Math.min(index, items.length - 1) : 0}
+          total={items.length}
+          onPrev={() => onIndex(Math.max(0, index - 1))}
+          onNext={() => onIndex(Math.min(items.length - 1, index + 1))}
+        />
+        <a className="linklike" href={`/api/companies/${companyId}/calendar.ics`}>
+          Export (.ics)
+        </a>
+      </div>
+      {current ? render(current) : <div className="empty">Nothing open on the calendar.</div>}
+      <p className="faint" style={{ marginTop: 12, fontSize: 12.5 }}>
+        {overdue.length} overdue · {dueSoon.length} due in 30 days · {upcoming.length} upcoming · {completedCount} filed
+      </p>
+    </>
+  );
+}
+
+function FindingsDeck({
+  adverse,
+  confirmations,
+  index,
+  onIndex,
+  severityClass
+}: {
+  adverse: ComplianceFinding[];
+  confirmations: ComplianceFinding[];
+  index: number;
+  onIndex: (n: number) => void;
+  severityClass: Record<ObligationSeverity, string>;
+}) {
+  const current = adverse[Math.min(index, Math.max(0, adverse.length - 1))];
+  return (
+    <>
+      {adverse.length ? (
+        <>
+          <MethodPager
+            index={Math.min(index, adverse.length - 1)}
+            total={adverse.length}
+            onPrev={() => onIndex(Math.max(0, index - 1))}
+            onNext={() => onIndex(Math.min(adverse.length - 1, index + 1))}
+          />
+          <div className="card">
+            <div className="finding">
+              <div className="finding-title">
+                <span className={severityClass[current.severity]}>{current.severity}</span>
+                {current.title}
+              </div>
+              <div className="finding-detail">{current.detail}</div>
+              <div className="cites">
+                {current.citations.map((c, i) => (
+                  <span key={i} className="cite" title={c.instrument}>
+                    {c.provision}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+        </>
+      ) : (
+        <div className="empty">No adverse findings.</div>
+      )}
+      {confirmations.length > 0 ? (
+        <details className="closed-pack">
+          <summary>Confirmed compliant · {confirmations.length}</summary>
+          {confirmations.map((f) => (
+            <div key={f.key} className="finding">
+              <div className="finding-title">
+                <span className="badge badge-good">ok</span>
+                {f.title}
+              </div>
+              <div className="finding-detail">{f.detail}</div>
+            </div>
+          ))}
+        </details>
+      ) : null}
+    </>
   );
 }
 

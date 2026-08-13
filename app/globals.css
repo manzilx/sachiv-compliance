@@ -1117,6 +1117,59 @@ label {
   color: var(--bg);
 }
 
+.coach-keys {
+  margin-top: 8px;
+  font-size: 11.5px;
+  color: var(--text-faint);
+  letter-spacing: 0.04em;
+}
+
+.method-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.method-pager-count {
+  font-size: 12.5px;
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+.closed-pack {
+  margin-top: 22px;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+.closed-pack summary {
+  cursor: pointer;
+  color: var(--text-soft);
+  font-size: 13px;
+  font-weight: 600;
+}
+.session-hero {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 24px;
+  padding: 28px 30px;
+  margin-bottom: 22px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+  flex-wrap: wrap;
+}
+.session-hero h2 {
+  margin: 0;
+  font-size: clamp(28px, 3vw, 38px);
+}
+.session-hero p {
+  margin: 8px 0 0;
+  color: var(--text-soft);
+  max-width: 52ch;
+}
+
 .queue {
   display: flex;
   gap: 8px;

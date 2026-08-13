@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Markdown } from "@/components/markdown";
 
@@ -20,11 +20,20 @@ interface Answer {
   provider: string;
 }
 
-export function AdvisorPanel({ companyId, companyName }: { companyId: string; companyName: string }) {
-  const [question, setQuestion] = useState("");
+export function AdvisorPanel({
+  companyId,
+  companyName,
+  seedQuestion
+}: {
+  companyId: string;
+  companyName: string;
+  seedQuestion?: string | null;
+}) {
+  const [question, setQuestion] = useState(seedQuestion ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [answers, setAnswers] = useState<Answer[]>([]);
+  const seeded = useRef<string | null>(null);
 
   async function ask(text: string) {
     const trimmed = text.trim();
@@ -70,6 +79,13 @@ export function AdvisorPanel({ companyId, companyName }: { companyId: string; co
       setBusy(false);
     }
   }
+
+  useEffect(() => {
+    if (!seedQuestion || seeded.current === seedQuestion) return;
+    seeded.current = seedQuestion;
+    setQuestion(seedQuestion);
+    void ask(seedQuestion);
+  }, [seedQuestion]);
 
   return (
     <>

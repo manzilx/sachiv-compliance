@@ -40,8 +40,8 @@ export default function PortfolioPage() {
           </div>
         </div>
         <p className="subtitle">
-          Statutory position of every company on the books as at <strong>{asOf}</strong>. Open a company to work its
-          playbook — the method behind each filing, ticked as you go.
+          Statutory position of every company on the books as at <strong>{asOf}</strong>. Start the worst file — one
+          method, one beat — instead of reading the portfolio down.
         </p>
       </div>
 
@@ -79,6 +79,23 @@ export default function PortfolioPage() {
               </div>
             </div>
           </div>
+
+          {attention[0] ? (
+            <section className="session-hero">
+              <div>
+                <div className="eyebrow">Start now</div>
+                <h2>{attention[0].company.name}</h2>
+                <p>
+                  {attention[0].nextAction
+                    ? attention[0].nextAction.title
+                    : "Nothing is owed on this file. Open it to record the next event."}
+                </p>
+              </div>
+              <Link href={`/companies/${attention[0].company.id}`} className="button-link">
+                Work this method
+              </Link>
+            </section>
+          ) : null}
 
           <div className="section">
             <div className="eyebrow">Worst first</div>
