@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 
 import { CompanyWorkspace } from "@/components/company-workspace";
@@ -20,11 +20,6 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
       <div className="page-head">
         <div className="inline" style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
           <div>
-            <div className="inline" style={{ marginBottom: 6 }}>
-              <Link href="/" className="faint" style={{ fontSize: 12.5 }}>
-                ← Portfolio
-              </Link>
-            </div>
             <h1>{company.name}</h1>
             <p className="subtitle">
               <span className="mono">{company.cin}</span> · {describeCompanyClass(company)} · incorporated{" "}
@@ -65,7 +60,9 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
         </div>
       </div>
 
-      <CompanyWorkspace initialContext={context} />
+      <Suspense fallback={<div className="empty">Opening the playbook…</div>}>
+        <CompanyWorkspace initialContext={context} />
+      </Suspense>
     </>
   );
 }

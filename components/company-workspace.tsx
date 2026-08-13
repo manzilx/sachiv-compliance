@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { AdvisorPanel } from "@/components/advisor-panel";
 import { BoardPanel } from "@/components/board-panel";
@@ -10,8 +11,10 @@ import { DraftingPanel } from "@/components/drafting-panel";
 import { EventForm } from "@/components/event-form";
 import { NextActionPanel } from "@/components/next-action";
 import { ObligationRow } from "@/components/obligation-row";
+import { useRegisterPlaybook } from "@/components/playbook-frame";
+import { isPhase, parseView, type ViewId } from "@/components/playbook-nav";
 import { formatInr } from "@/lib/companies-act/classification";
-import { buildJourney, phaseFor, type JourneyPhaseKey } from "@/lib/companies-act/journey";
+import { buildJourney, phaseFor } from "@/lib/companies-act/journey";
 import { REGISTER_CATALOGUE } from "@/lib/companies-act/registers";
 import { nextAction } from "@/lib/guidance";
 import type { NextAction } from "@/lib/guidance";
@@ -21,27 +24,6 @@ import type { PlaybookStep } from "@/lib/companies-act/playbook";
 import type { CompanyContext } from "@/lib/repository";
 import type { ComplianceFinding, ObligationSeverity, ObligationStatus } from "@/lib/types";
 
-type FileView = "calendar" | "findings" | "applicability" | "meetings" | "board" | "events" | "documents";
-type DeskView = "advisor" | "drafting";
-type ViewId = "today" | JourneyPhaseKey | FileView | DeskView;
-
-const PHASES: JourneyPhaseKey[] = ["incorporation", "board", "annual", "periodic", "events", "registers"];
-
-const FILE_NAV: { id: FileView; label: string }[] = [
-  { id: "calendar", label: "Calendar" },
-  { id: "findings", label: "Findings" },
-  { id: "applicability", label: "Applicability" },
-  { id: "meetings", label: "Meetings" },
-  { id: "board", label: "Board & KMP" },
-  { id: "events", label: "Events" },
-  { id: "documents", label: "Documents" }
-];
-
-const DESK_NAV: { id: DeskView; label: string }[] = [
-  { id: "advisor", label: "Advisor" },
-  { id: "drafting", label: "Drafting" }
-];
-
 const severityClass: Record<ObligationSeverity, string> = {
   critical: "badge badge-critical",
   high: "badge badge-high",
@@ -49,17 +31,20 @@ const severityClass: Record<ObligationSeverity, string> = {
   low: "badge badge-low"
 };
 
-function isPhase(view: ViewId): view is JourneyPhaseKey {
-  return (PHASES as string[]).includes(view);
-}
-
 export function CompanyWorkspace({ initialContext }: { initialContext: CompanyContext }) {
   const [context, setContext] = useState(initialContext);
   const { company, snapshot, meetings, events, registers, directors, kmp, documents } = context;
 
   const action = useMemo(() => nextAction(snapshot), [snapshot]);
   const journey = useMemo(() => buildJourney(snapshot), [snapshot]);
-  const [view, setView] = useState<ViewId>("today");
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const view = parseView(searchParams.get("view"));
+
+  function setView(next: ViewId) {
+    router.replace(next === "today" ? pathname : `${pathname}?view=${next}`, { scroll: false });
+  }
   const [advisorSeed, setAdvisorSeed] = useState<string | null>(null);
   const [draftSeed, setDraftSeed] = useState<{ type: DocumentType; subject: string; facts?: string } | null>(null);
   const [calIndex, setCalIndex] = useState(0);
@@ -68,6 +53,17 @@ export function CompanyWorkspace({ initialContext }: { initialContext: CompanyCo
   const adverseFindings = useMemo(() => snapshot.findings.filter((f) => f.severity !== "low"), [snapshot.findings]);
   const confirmations = useMemo(() => snapshot.findings.filter((f) => f.severity === "low"), [snapshot.findings]);
   const completed = snapshot.statuses.filter((s) => s.state === "completed");
+
+  useRegisterPlaybook({
+    companyId: company.id,
+    journey,
+    action,
+    fileCounts: {
+      calendar: snapshot.overdue.length + snapshot.dueSoon.length,
+      findings: adverseFindings.length,
+      documents: documents.length
+    }
+  });
 
   const openObligations = useMemo(
     () => snapshot.statuses.filter((s) => s.state !== "completed" && s.state !== "not-applicable"),
@@ -141,63 +137,8 @@ export function CompanyWorkspace({ initialContext }: { initialContext: CompanyCo
   }
 
   return (
-    <div className="playbook-layout">
-      <nav className="playbook-toc" aria-label="Playbook">
-        <div className="toc-group">
-          <div className="toc-label">The playbook</div>
-          <button className="toc-item" data-active={view === "today"} onClick={() => setView("today")}>
-            <span className="toc-index">●</span>
-            <span className="toc-copy">
-              <span className="toc-title">Today</span>
-              <span className="toc-meta">{action ? "one filing, one beat" : "all clear"}</span>
-            </span>
-          </button>
-          {journey.map((phase, index) => (
-            <button
-              key={phase.key}
-              className="toc-item"
-              data-active={view === phase.key}
-              data-state={phase.applicableCount === 0 ? "idle" : phase.blockers.length ? "blocked" : phase.pct === 100 ? "complete" : "open"}
-              onClick={() => setView(phase.key)}
-            >
-              <span className="toc-index">{String(index + 1).padStart(2, "0")}</span>
-              <span className="toc-copy">
-                <span className="toc-title">{phase.title}</span>
-                <span className="toc-meta">
-                  {phase.applicableCount === 0 ? "nothing applicable" : `${phase.doneCount}/${phase.applicableCount}`}
-                </span>
-              </span>
-              <span className="toc-pct">{phase.pct}%</span>
-            </button>
-          ))}
-        </div>
-
-        <div className="toc-group">
-          <div className="toc-label">The file</div>
-          {FILE_NAV.map((item) => (
-            <button key={item.id} className="toc-item toc-item-plain" data-active={view === item.id} onClick={() => setView(item.id)}>
-              <span className="toc-title">{item.label}</span>
-              {item.id === "calendar" && snapshot.overdue.length + snapshot.dueSoon.length > 0 ? (
-                <span className="tab-count">{snapshot.overdue.length + snapshot.dueSoon.length}</span>
-              ) : null}
-              {item.id === "findings" && adverseFindings.length > 0 ? <span className="tab-count">{adverseFindings.length}</span> : null}
-              {item.id === "documents" && documents.length > 0 ? <span className="tab-count">{documents.length}</span> : null}
-            </button>
-          ))}
-        </div>
-
-        <div className="toc-group">
-          <div className="toc-label">The desk</div>
-          {DESK_NAV.map((item) => (
-            <button key={item.id} className="toc-item toc-item-plain" data-active={view === item.id} onClick={() => setView(item.id)}>
-              <span className="toc-title">{item.label}</span>
-            </button>
-          ))}
-        </div>
-      </nav>
-
-      <div className="playbook-stage">
-        {view === "today" ? (
+    <>
+      {view === "today" ? (
           <TodaySession
             action={action}
             obligation={winningObligation}
@@ -451,8 +392,7 @@ export function CompanyWorkspace({ initialContext }: { initialContext: CompanyCo
             operative section — paying the fee does not extinguish it.
           </div>
         ) : null}
-      </div>
-    </div>
+    </>
   );
 }
 

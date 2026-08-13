@@ -26,3 +26,7 @@ The update script runs `npm install`, so dependencies (including the native
 - AI advisor/drafting are optional. Without `DEEPSEEK_API_KEY` (set in `.env`,
   see `.env.example`) every AI surface falls back to deterministic rule-engine
   output, so the app is fully usable with no key.
+- The playbook is the app shell: the left rail is on every page (company file,
+  Reference, and new-company). `/` redirects to the worst company file.
+  `/companies/new` is onboarding, not a file. Switch companies in the rail;
+  `?view=` selects a chapter, file, or desk surface. Reference is `/reference`.

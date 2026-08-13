@@ -1,31 +1,24 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { Suspense } from "react";
 
-const NAV = [
-  { href: "/", label: "Portfolio" },
-  { href: "/reference", label: "Reference" }
-];
+import { PlaybookChrome, PlaybookProvider } from "@/components/playbook-frame";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
-
   return (
-    <div className="shell">
-      <header className="appbar">
-        <Link href="/" className="brand">
-          सचिव <span>Companies Act, 2013</span>
-        </Link>
-        <nav className="appnav">
-          {NAV.map((item) => (
-            <Link key={item.href} href={item.href} data-active={item.href === "/" ? pathname === "/" : pathname.startsWith(item.href)}>
-              {item.label}
-            </Link>
-          ))}
-        </nav>
-      </header>
-      <main className="main">{children}</main>
-    </div>
+    <PlaybookProvider>
+      <div className="shell">
+        <header className="appbar">
+          <Link href="/" className="brand">
+            सचिव <span>Companies Act, 2013</span>
+          </Link>
+          <span className="appbar-kicker">Playbook</span>
+        </header>
+        <Suspense fallback={<div className="playbook-chrome"><div className="playbook-stage">{children}</div></div>}>
+          <PlaybookChrome>{children}</PlaybookChrome>
+        </Suspense>
+      </div>
+    </PlaybookProvider>
   );
 }
