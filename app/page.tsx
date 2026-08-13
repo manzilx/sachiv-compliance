@@ -41,7 +41,7 @@ export default function PortfolioPage() {
         </div>
         <p className="subtitle">
           Statutory position of every company on the books as at <strong>{asOf}</strong>. Start the worst file — one
-          method, one beat — instead of reading the portfolio down.
+          filing, one beat — instead of reading the portfolio down.
         </p>
       </div>
 
@@ -92,7 +92,7 @@ export default function PortfolioPage() {
                 </p>
               </div>
               <Link href={`/companies/${attention[0].company.id}`} className="button-link">
-                Work this method
+                Start here
               </Link>
             </section>
           ) : null}

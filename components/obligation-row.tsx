@@ -153,7 +153,7 @@ export function ObligationRow({
           ))}
           {playbook && variant === "compact" ? (
             <button className="guide-toggle" onClick={() => setGuideOpen(!guideOpen)}>
-              {guideOpen ? "Hide the coach" : "Work this method"}
+              {guideOpen ? "Hide the coach" : "Work this filing"}
               {progress && progress.doneCount > 0 ? (
                 <span className="guide-progress" data-complete={progress.doneCount === progress.totalSteps}>
                   {progress.doneCount}/{progress.totalSteps}

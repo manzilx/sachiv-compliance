@@ -141,7 +141,7 @@ export function PlaybookMethod({
         </>
       ) : (
         <>
-          <div className="coach-kicker">Method complete</div>
+          <div className="coach-kicker">Ready to file</div>
           <h3 className="coach-title">Every beat is ticked</h3>
           <p className="coach-detail">Record the filing so the calendar closes this obligation.</p>
           {playbook.attachments.length > 0 ? (

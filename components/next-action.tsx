@@ -58,10 +58,10 @@ export function NextActionPanel({
   if (!action) {
     return (
       <div className="na-panel" data-severity="none">
-        <div className="na-eyebrow">Today&apos;s method</div>
+        <div className="na-eyebrow">Do this now</div>
         <div className="na-title">Nothing owed right now</div>
         <p className="na-why">
-          Record an event as it happens — an appointment, a charge, an allotment — and its method will open here.
+          Record an event as it happens — an appointment, a charge, an allotment — and its filing will open here.
         </p>
       </div>
     );
@@ -75,7 +75,7 @@ export function NextActionPanel({
 
   return (
     <div className="na-panel" data-severity={action.severity}>
-      <div className="na-eyebrow">Today&apos;s method</div>
+      <div className="na-eyebrow">Do this now</div>
       <div className="inline" style={{ gap: 10, marginBottom: 4 }}>
         {obligation?.formCode ? <span className="badge badge-accent mono">{obligation.formCode}</span> : null}
         {dueChip ? <span className={`badge ${action.severity === "critical" ? "badge-critical" : action.severity === "high" ? "badge-high" : "badge-neutral"}`}>{dueChip}</span> : null}

@@ -149,7 +149,7 @@ export function CompanyWorkspace({ initialContext }: { initialContext: CompanyCo
             <span className="toc-index">●</span>
             <span className="toc-copy">
               <span className="toc-title">Today</span>
-              <span className="toc-meta">{action ? "one method, one beat" : "all clear"}</span>
+              <span className="toc-meta">{action ? "one filing, one beat" : "all clear"}</span>
             </span>
           </button>
           {journey.map((phase, index) => (
@@ -212,7 +212,7 @@ export function CompanyWorkspace({ initialContext }: { initialContext: CompanyCo
           <>
             {action && winningObligation && phaseFor(winningObligation) !== view ? (
               <button className="na-jump" onClick={() => setView(phaseFor(winningObligation))}>
-                <span className="na-eyebrow">Today&apos;s method is in another chapter</span>
+                <span className="na-eyebrow">This filing is in another chapter</span>
                 <span className="na-title">{action.title}</span>
               </button>
             ) : !action ? (
@@ -475,8 +475,8 @@ function TodaySession({
           <h2 className="chapter-title">{action ? action.title : "Nothing owed"}</h2>
           <p className="chapter-covers">
             {obligation
-              ? "One method. One beat. Confirm it, skip it, draft it, or ask — then the next one takes its place."
-              : "Record an event as it happens and its method will open here."}
+              ? "One filing. One beat. Confirm it, skip it, draft it, or ask — then the next one takes its place."
+              : "Record an event as it happens and its filing will open here."}
           </p>
         </div>
       </div>
@@ -504,13 +504,13 @@ function MethodPager({
   return (
     <div className="method-pager">
       <button disabled={index <= 0} onClick={onPrev}>
-        ← Previous method
+        ← Previous
       </button>
       <span className="method-pager-count">
-        Method {Math.min(index + 1, total)} of {total}
+        {Math.min(index + 1, total)} of {total}
       </span>
       <button disabled={index >= total - 1} onClick={onNext}>
-        Next method →
+        Next →
       </button>
     </div>
   );
