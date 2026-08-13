@@ -137,6 +137,17 @@ export function PlaybookChrome({ children }: { children: ReactNode }) {
             </span>
             {frame && frame.fileCounts.calendar > 0 ? <span className="tab-count">{frame.fileCounts.calendar}</span> : null}
           </TocButton>
+          <TocButton
+            active={onFile && view === "forms"}
+            disabled={!activeId}
+            onClick={() => activeId && go(activeId, "forms")}
+          >
+            <span className="toc-index">▤</span>
+            <span className="toc-copy">
+              <span className="toc-title">Forms</span>
+              <span className="toc-meta">samples and e-forms</span>
+            </span>
+          </TocButton>
           {chapters.map((phase, index) => {
             const key = PHASES[index];
             return (

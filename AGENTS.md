@@ -31,4 +31,6 @@ The update script runs `npm install`, so dependencies (including the native
   `/companies/new` is onboarding, not a file. Switch companies in the rail;
   `?view=` selects a chapter, file, or desk surface. Calendar sits under Today
   in the rail (`?view=calendar`) and shows the full overdue / due-soon /
-  upcoming diary, not a one-item pager. Reference is `/reference`.
+  upcoming diary, not a one-item pager. Forms sits under Calendar
+  (`?view=forms`): sample secretarial drafts plus the MCA e-forms on this
+  file. Reference is `/reference`.

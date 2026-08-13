@@ -37,7 +37,7 @@ export function PlaybookMethod({
   const firstOpen = nextOpenStepIndex(playbook, completedSteps) ?? playbook.steps.length;
 
   const [cursor, setCursor] = useState(firstOpen);
-  const [aside, setAside] = useState<"why" | "slips" | "file" | "signs" | "watch" | null>(null);
+  const [aside, setAside] = useState<"why" | "slips" | "file" | "pack" | "signs" | "watch" | null>(null);
 
   useEffect(() => {
     setCursor((c) => (c < playbook.steps.length && completedSteps.includes(c) ? firstOpen : c));
@@ -173,6 +173,11 @@ export function PlaybookMethod({
         <AsideButton active={aside === "file"} onClick={() => setAside(aside === "file" ? null : "file")}>
           Before you start
         </AsideButton>
+        {playbook.attachments.length > 0 ? (
+          <AsideButton active={aside === "pack"} onClick={() => setAside(aside === "pack" ? null : "pack")}>
+            Goes with the form
+          </AsideButton>
+        ) : null}
         <AsideButton active={aside === "signs"} onClick={() => setAside(aside === "signs" ? null : "signs")}>
           Who signs
         </AsideButton>
@@ -188,6 +193,16 @@ export function PlaybookMethod({
       {aside === "file" ? (
         <div className="coach-aside">
           <PrereqGate items={playbook.prerequisites} />
+        </div>
+      ) : null}
+      {aside === "pack" ? (
+        <div className="coach-aside">
+          <div className="guide-label">Goes with the form</div>
+          <ul className="form-pack">
+            {playbook.attachments.map((a) => (
+              <li key={a}>{a}</li>
+            ))}
+          </ul>
         </div>
       ) : null}
       {aside === "signs" ? <p className="coach-aside">{playbook.whoSigns}</p> : null}

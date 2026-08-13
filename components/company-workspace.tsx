@@ -9,6 +9,7 @@ import { BoardPanel } from "@/components/board-panel";
 import { DocumentPanel } from "@/components/document-panel";
 import { DraftingPanel } from "@/components/drafting-panel";
 import { EventForm } from "@/components/event-form";
+import { FormsCatalogue } from "@/components/forms-catalogue";
 import { NextActionPanel } from "@/components/next-action";
 import { ObligationRow } from "@/components/obligation-row";
 import { useRegisterPlaybook } from "@/components/playbook-frame";
@@ -264,6 +265,16 @@ export function CompanyWorkspace({ initialContext }: { initialContext: CompanyCo
               )}
             </Section>
           </>
+        )}
+
+        {view === "forms" && (
+          <FormsCatalogue
+            statuses={snapshot.statuses}
+            onDraft={(type, subject) => {
+              setDraftSeed({ type, subject });
+              setView("drafting");
+            }}
+          />
         )}
 
         {view === "findings" && (

@@ -1376,6 +1376,15 @@ a.toc-item:hover {
   padding: 20px 22px;
   box-shadow: var(--shadow-sm);
 }
+.form-pack {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  color: var(--text-soft);
+  font-size: 13px;
+}
+.form-pack li {
+  margin: 3px 0;
+}
 
 @media (max-width: 980px) {
   .playbook-chrome {
