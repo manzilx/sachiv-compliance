@@ -1,0 +1,38 @@
+# Single-machine SQLite deploy. Never scale this app above 1 Machine —
+# two processes sharing one file (or two volumes drifting) will corrupt the DB.
+app = "sachiv-compliance"
+primary_region = "bom"
+
+[build]
+
+[env]
+  PORT = "8080"
+  HOSTNAME = "0.0.0.0"
+  NODE_ENV = "production"
+  NEXT_DIST_DIR = ".next-build"
+  SACHIV_DATA_DIR = "/data"
+  NEXT_TELEMETRY_DISABLED = "1"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+  processes = ["app"]
+
+  [[http_service.checks]]
+    interval = "15s"
+    timeout = "5s"
+    grace_period = "2m"
+    method = "GET"
+    path = "/api/health"
+
+[mounts]
+  source = "sachiv_data"
+  destination = "/data"
+  initial_size = "1gb"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "1gb"

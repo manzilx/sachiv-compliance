@@ -1,7 +1,8 @@
 # Sachiv — AI Statutory Compliance (Companies Act, 2013)
 
 Single Next.js 15 (App Router, React 19) app in TypeScript. Embedded SQLite via
-`better-sqlite3`. No separate backend, no Docker, no external database.
+`better-sqlite3`. No separate backend or external database. Local dev does not
+need Docker; `Dockerfile` + `fly.toml` are only for Fly.io.
 
 See `README.md` and `package.json` scripts for the canonical command list.
 
@@ -38,3 +39,11 @@ The update script runs `npm install`, so dependencies (including the native
   (`?view=calendar`) as an Outlook-style day / week / month grid; filings are
   all-day events on their due date. Sample forms live on each obligation
   (attachments + Draft …), not on a separate Forms page. Reference is `/reference`.
+- Fly.io: `fly deploy --ha=false` from the repo root (needs `flyctl` +
+  `FLY_API_TOKEN`). SQLite lives on volume `sachiv_data` at `/data`
+  (`SACHIV_DATA_DIR`). **Never scale above one Machine** — two processes will
+  corrupt the file. The container listens on **8080** (not 3459). First boot
+  runs `npm run seed` against the volume. Optional:
+  `fly secrets set DEEPSEEK_API_KEY=...`. Health check is `GET /api/health`.
+  The public `*.fly.dev` URL is unauthenticated (same as local); treat a Fly
+  deploy as a demo, not a multi-user host.
