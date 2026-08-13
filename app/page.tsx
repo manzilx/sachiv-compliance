@@ -5,7 +5,7 @@ import { getPortfolio } from "@/lib/repository";
 
 export const dynamic = "force-dynamic";
 
-export default function PortfolioPage() {
+export default function HomePage() {
   const portfolio = getPortfolio();
   if (portfolio.length === 0) {
     return (

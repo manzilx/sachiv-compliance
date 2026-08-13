@@ -11,8 +11,11 @@ The update script runs `npm install`, so dependencies (including the native
 `better-sqlite3` build) are already in place when a session starts.
 
 - Dev server runs on the non-standard port **3459** (not 3000). `npm run dev`
-  first kills whatever holds port 3459 (`lsof -ti :3459 | xargs kill -9`) and
-  then starts `next dev -p 3459`. Open http://localhost:3459/.
+  kills whatever is on 3459, deletes `.next`, then starts `next dev -p 3459`.
+  That stops a leftover process from an old `main` checkout serving the
+  Portfolio grid. Open http://localhost:3459/. The top-right kicker must say
+  **Playbook**. If it says Portfolio / Reference, the running server is old
+  code — stop it and run `npm run dev` from this branch.
 - The database and uploads live under `./data/` (gitignored) and are created on
   first access — they do **not** persist on a fresh VM. Run `npm run seed` to
   load three demo companies for end-to-end exploration (`seed` only inserts when

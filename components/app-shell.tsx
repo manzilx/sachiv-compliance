@@ -8,7 +8,7 @@ import { PlaybookChrome, PlaybookProvider } from "@/components/playbook-frame";
 export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <PlaybookProvider>
-      <div className="shell">
+      <div className="shell" data-ui="playbook-shell">
         <header className="appbar">
           <Link href="/" className="brand">
             सचिव <span>Companies Act, 2013</span>

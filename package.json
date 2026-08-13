@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "lsof -ti :3459 | xargs kill -9 2>/dev/null; next dev -p 3459",
-    "dev:clean": "lsof -ti :3459 | xargs kill -9 2>/dev/null; rm -rf .next && next dev -p 3459",
+    "dev": "sh -c 'lsof -ti :3459 | xargs kill -9 2>/dev/null; rm -rf .next; exec next dev -p 3459'",
+    "dev:clean": "sh -c 'lsof -ti :3459 | xargs kill -9 2>/dev/null; rm -rf .next; exec next dev -p 3459'",
     "build": "NEXT_DIST_DIR=.next-build next build",
     "start": "NEXT_DIST_DIR=.next-build next start -p 3459",
     "check": "tsc --noEmit",
