@@ -55,3 +55,33 @@ export function draftForBeat(
 export function advisorQuestionForBeat(obligationTitle: string, step: PlaybookStep): string {
   return `Working "${obligationTitle}". Current beat: ${step.title}. ${step.detail} What do I do right now, and what must be in hand?`;
 }
+
+/** Sample secretarial documents that belong on THIS filing, not a global forms page. */
+const SAMPLES_BY_KEY: Partial<Record<string, DocumentType[]>> = {
+  agm: ["agm-notice", "board-minutes"],
+  "agm-minutes": ["board-minutes"],
+  "first-board-meeting": ["board-meeting-notice", "board-minutes"],
+  "board-report": ["board-resolution"],
+  "mbp-1": ["board-resolution"],
+  "dir-8": ["board-resolution"],
+  "MGT-14": ["board-resolution"],
+  "CHG-1": ["board-resolution", "condonation-brief"],
+  "CHG-4": ["board-resolution", "condonation-brief"],
+  "AOC-4": ["board-resolution"],
+  "AOC-4 CFS": ["board-resolution"],
+  "MGT-7": ["board-resolution"],
+  "MGT-7A": ["board-resolution"],
+  "accounts-adopted": ["board-resolution"]
+};
+
+export function samplesForObligation(
+  guidanceKey: string,
+  title: string,
+  state: string
+): DraftHint[] {
+  const types: DocumentType[] = [...(SAMPLES_BY_KEY[guidanceKey] ?? [])];
+  if (state === "overdue" && !types.includes("compliance-status-letter")) {
+    types.unshift("compliance-status-letter");
+  }
+  return types.map((type) => ({ type, subject: title }));
+}

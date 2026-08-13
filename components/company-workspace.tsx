@@ -9,9 +9,9 @@ import { BoardPanel } from "@/components/board-panel";
 import { DocumentPanel } from "@/components/document-panel";
 import { DraftingPanel } from "@/components/drafting-panel";
 import { EventForm } from "@/components/event-form";
-import { FormsCatalogue } from "@/components/forms-catalogue";
 import { NextActionPanel } from "@/components/next-action";
 import { ObligationRow } from "@/components/obligation-row";
+import { OutlookCalendar } from "@/components/outlook-calendar";
 import { useRegisterPlaybook } from "@/components/playbook-frame";
 import { isPhase, parseView, type ViewId } from "@/components/playbook-nav";
 import { formatInr } from "@/lib/companies-act/classification";
@@ -19,7 +19,7 @@ import { buildJourney, phaseFor } from "@/lib/companies-act/journey";
 import { REGISTER_CATALOGUE } from "@/lib/companies-act/registers";
 import { nextAction } from "@/lib/guidance";
 import type { NextAction } from "@/lib/guidance";
-import { advisorQuestionForBeat, draftForBeat, isDraftable } from "@/lib/playbook-actions";
+import { advisorQuestionForBeat, draftForBeat, isDraftable, type DraftHint } from "@/lib/playbook-actions";
 import type { DocumentType } from "@/lib/document-types";
 import type { PlaybookStep } from "@/lib/companies-act/playbook";
 import type { CompanyContext } from "@/lib/repository";
@@ -49,10 +49,10 @@ export function CompanyWorkspace({ initialContext }: { initialContext: CompanyCo
   const [advisorSeed, setAdvisorSeed] = useState<string | null>(null);
   const [draftSeed, setDraftSeed] = useState<{ type: DocumentType; subject: string; facts?: string } | null>(null);
   const [findingIndex, setFindingIndex] = useState(0);
+  const [calSelected, setCalSelected] = useState<string | null>(action?.obligationId ?? null);
 
   const adverseFindings = useMemo(() => snapshot.findings.filter((f) => f.severity !== "low"), [snapshot.findings]);
   const confirmations = useMemo(() => snapshot.findings.filter((f) => f.severity === "low"), [snapshot.findings]);
-  const completed = snapshot.statuses.filter((s) => s.state === "completed");
 
   useRegisterPlaybook({
     companyId: company.id,
@@ -118,6 +118,11 @@ export function CompanyWorkspace({ initialContext }: { initialContext: CompanyCo
     setView("drafting");
   }
 
+  function draftSample(hint: DraftHint) {
+    setDraftSeed({ type: hint.type, subject: hint.subject });
+    setView("drafting");
+  }
+
   function renderObligation(o: ObligationStatus, variant: "playbook" | "compact", hotkeys = false) {
     const draftable = isDraftable(o.guidanceKey);
     return (
@@ -132,6 +137,7 @@ export function CompanyWorkspace({ initialContext }: { initialContext: CompanyCo
         hotkeys={hotkeys}
         onAsk={(step) => askAbout(o, step)}
         onDraft={draftable ? (step) => draftBeat(o, step) : undefined}
+        onDraftSample={draftSample}
       />
     );
   }
@@ -217,114 +223,12 @@ export function CompanyWorkspace({ initialContext }: { initialContext: CompanyCo
         ) : null}
 
         {view === "calendar" && (
-          <>
-            <div className="inline" style={{ justifyContent: "flex-end", marginBottom: 8, gap: 16 }}>
-              <a
-                className="linklike"
-                href={`/api/companies/${company.id}/calendar.ics`}
-                title="Every open due date as an all-day event with a 7-day reminder"
-              >
-                Export to calendar (.ics)
-              </a>
-              <a className="linklike" href="/api/calendar.ics" title="Every open due date across all companies">
-                Whole practice (.ics)
-              </a>
-            </div>
-            <Section title="Overdue" eyebrow={`${snapshot.overdue.length} item(s)`}>
-              {snapshot.overdue.length ? (
-                snapshot.overdue.map((o) => (
-                  <ObligationRow
-                    key={o.id}
-                    obligation={o}
-                    companyId={company.id}
-                    onUpdate={setContext}
-                    evidenceCount={evidenceCounts.get(o.id) ?? 0}
-                    completedSteps={context.playbookProgress[o.id] ?? []}
-                  />
-                ))
-              ) : (
-                <div className="empty">Nothing is overdue.</div>
-              )}
-            </Section>
-            <Section title="Due within 30 days" eyebrow={`${snapshot.dueSoon.length} item(s)`}>
-              {snapshot.dueSoon.length ? (
-                snapshot.dueSoon.map((o) => (
-                  <ObligationRow
-                    key={o.id}
-                    obligation={o}
-                    companyId={company.id}
-                    onUpdate={setContext}
-                    evidenceCount={evidenceCounts.get(o.id) ?? 0}
-                    completedSteps={context.playbookProgress[o.id] ?? []}
-                  />
-                ))
-              ) : (
-                <div className="empty">Nothing falls due in the next 30 days.</div>
-              )}
-            </Section>
-            <Section title="Upcoming" eyebrow={`${snapshot.upcoming.length} item(s)`}>
-              {snapshot.upcoming.length ? (
-                snapshot.upcoming.map((o) => (
-                  <ObligationRow
-                    key={o.id}
-                    obligation={o}
-                    companyId={company.id}
-                    onUpdate={setContext}
-                    evidenceCount={evidenceCounts.get(o.id) ?? 0}
-                    completedSteps={context.playbookProgress[o.id] ?? []}
-                  />
-                ))
-              ) : (
-                <div className="empty">Nothing further in the calendar window.</div>
-              )}
-            </Section>
-            <Section title="Completed" eyebrow={`${completed.length} item(s)`}>
-              {completed.length ? (
-                <div className="table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Form</th>
-                        <th>Obligation</th>
-                        <th>Due</th>
-                        <th>Filed</th>
-                        <th>SRN</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {completed.map((o) => (
-                        <tr key={o.id}>
-                          <td className="mono">{o.formCode ?? "—"}</td>
-                          <td>{o.title}</td>
-                          <td className="num">{o.dueDate}</td>
-                          <td className="num">
-                            {o.filedDate}
-                            {o.exposure ? (
-                              <span className="badge badge-high" style={{ marginLeft: 6 }}>
-                                {o.exposure.daysLate}d late
-                              </span>
-                            ) : null}
-                          </td>
-                          <td className="mono faint">{o.srn ?? "—"}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              ) : (
-                <div className="empty">Nothing recorded as completed yet.</div>
-              )}
-            </Section>
-          </>
-        )}
-
-        {view === "forms" && (
-          <FormsCatalogue
+          <OutlookCalendar
             statuses={snapshot.statuses}
-            onDraft={(type, subject) => {
-              setDraftSeed({ type, subject });
-              setView("drafting");
-            }}
+            selectedId={calSelected}
+            onSelect={setCalSelected}
+            icsCompanyHref={`/api/companies/${company.id}/calendar.ics`}
+            renderSelected={(o) => renderObligation(o, "playbook")}
           />
         )}
 

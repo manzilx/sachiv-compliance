@@ -7,6 +7,8 @@ import { formatInr } from "@/lib/companies-act/classification";
 import { todayIso } from "@/lib/companies-act/dates";
 import { getPlaybook, playbookStepProgress } from "@/lib/companies-act/playbook";
 import type { PlaybookStep } from "@/lib/companies-act/playbook";
+import { documentLabel } from "@/lib/document-types";
+import { samplesForObligation, type DraftHint } from "@/lib/playbook-actions";
 import type { CompanyContext } from "@/lib/repository";
 import type { ObligationStatus } from "@/lib/types";
 
@@ -27,7 +29,8 @@ export function ObligationRow({
   variant = "compact",
   hotkeys = false,
   onAsk,
-  onDraft
+  onDraft,
+  onDraftSample
 }: {
   obligation: ObligationStatus;
   companyId: string;
@@ -41,6 +44,7 @@ export function ObligationRow({
   hotkeys?: boolean;
   onAsk?: (step: PlaybookStep) => void;
   onDraft?: (step: PlaybookStep) => void;
+  onDraftSample?: (hint: DraftHint) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -163,6 +167,8 @@ export function ObligationRow({
           ) : null}
         </div>
 
+        <ObligationForms obligation={obligation} onDraftSample={onDraftSample} />
+
         {methodOpen && playbook ? (
           <PlaybookMethod
             playbook={playbook}
@@ -225,6 +231,41 @@ export function ObligationRow({
               </button>
             </>
           )}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function ObligationForms({
+  obligation,
+  onDraftSample
+}: {
+  obligation: ObligationStatus;
+  onDraftSample?: (hint: DraftHint) => void;
+}) {
+  const playbook = getPlaybook(obligation.guidanceKey);
+  const samples = samplesForObligation(obligation.guidanceKey, obligation.title, obligation.state);
+  if ((!playbook || playbook.attachments.length === 0) && samples.length === 0) return null;
+  return (
+    <div className="ob-forms">
+      {playbook && playbook.attachments.length > 0 ? (
+        <>
+          <div className="guide-label">Goes with {obligation.formCode ?? "this filing"}</div>
+          <ul className="form-pack">
+            {playbook.attachments.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+      {samples.length && onDraftSample ? (
+        <div className="ob-form-drafts">
+          {samples.map((hint) => (
+            <button key={hint.type} onClick={() => onDraftSample(hint)}>
+              Draft {documentLabel(hint.type)}
+            </button>
+          ))}
         </div>
       ) : null}
     </div>

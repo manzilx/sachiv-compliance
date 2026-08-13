@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { getPlaybook } from "@/lib/companies-act/playbook";
-import { advisorQuestionForBeat, draftForBeat, isDraftable } from "@/lib/playbook-actions";
+import { advisorQuestionForBeat, draftForBeat, isDraftable, samplesForObligation } from "@/lib/playbook-actions";
 
 describe("playbook action verbs", () => {
   it("offers an AGM notice for the AGM method", () => {
@@ -31,5 +31,16 @@ describe("playbook action verbs", () => {
     expect(q).toContain("Register the charge");
     expect(q).toContain(playbook.steps[0].title);
     expect(q).not.toContain(playbook.steps[1].title);
+  });
+
+  it("places AGM specimens on the AGM obligation, not a forms page", () => {
+    const samples = samplesForObligation("agm", "Hold the AGM", "upcoming");
+    expect(samples.map((s) => s.type)).toEqual(["agm-notice", "board-minutes"]);
+  });
+
+  it("adds a compliance letter when the filing is overdue", () => {
+    const samples = samplesForObligation("AOC-4", "File AOC-4", "overdue");
+    expect(samples.map((s) => s.type)).toContain("compliance-status-letter");
+    expect(samples.map((s) => s.type)).toContain("board-resolution");
   });
 });

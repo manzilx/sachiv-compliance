@@ -14,14 +14,13 @@ describe("playbook navigation", () => {
     expect(playbookHref("co-1")).toBe("/companies/co-1");
     expect(playbookHref("co-1", "today")).toBe("/companies/co-1");
     expect(playbookHref("co-1", "calendar")).toBe("/companies/co-1?view=calendar");
-    expect(playbookHref("co-1", "forms")).toBe("/companies/co-1?view=forms");
     expect(playbookHref("co-1", "advisor")).toBe("/companies/co-1?view=advisor");
   });
 
   it("ignores unknown view query values", () => {
     expect(parseView(null)).toBe("today");
     expect(parseView("calendar")).toBe("calendar");
-    expect(parseView("forms")).toBe("forms");
+    expect(parseView("forms")).toBe("today");
     expect(parseView("method")).toBe("today");
   });
 });

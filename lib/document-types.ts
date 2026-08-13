@@ -19,3 +19,7 @@ export const DOCUMENT_TYPES: { value: DocumentType; label: string; hint: string 
   { value: "compliance-status-letter", label: "Compliance status letter to the Board", hint: "What is overdue, what it costs" },
   { value: "condonation-brief", label: "Condonation of delay brief", hint: "s.87 / s.460 application background" }
 ];
+
+export function documentLabel(type: DocumentType): string {
+  return DOCUMENT_TYPES.find((d) => d.value === type)?.label ?? type;
+}
