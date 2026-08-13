@@ -16,7 +16,9 @@ The update script runs `npm install`, so dependencies (including the native
 - The database and uploads live under `./data/` (gitignored) and are created on
   first access — they do **not** persist on a fresh VM. Run `npm run seed` to
   load three demo companies for end-to-end exploration (`seed` only inserts when
-  the DB is empty; use `npm run seed:reset` to wipe and reseed). The update
+  the DB is empty; use `npm run seed:reset` to wipe and reseed). Test Pvt. Ltd. /
+  Test Private Limited rows are not part of the official seed — remove them with
+  `npm run seed:purge-tests` without wiping real files. The update
   script intentionally does not seed, so seed manually when you need demo data.
 - There is no ESLint. The "lint" gate is `npm run check` (`tsc --noEmit`).
   Tests are `npm test` (Vitest). `npm run verify` = check + test + build.

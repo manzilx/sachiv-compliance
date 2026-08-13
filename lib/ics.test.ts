@@ -89,7 +89,7 @@ describe("buildCalendarIcs", () => {
     expect(ics.match(/BEGIN:VEVENT/g)).toHaveLength(2);
     // Folding may split the line, so compare on the unfolded text.
     const unfolded = ics.replace(/\r\n /g, "");
-    expect(unfolded).toContain("SUMMARY:Test Private Limited: [AOC-4] File AOC-4");
+    expect(unfolded).toContain("SUMMARY:Fixture Co Private Limited: [AOC-4] File AOC-4");
     expect(unfolded).toContain("SUMMARY:Other Widgets Limited: [AOC-4] File MGT-7");
   });
 

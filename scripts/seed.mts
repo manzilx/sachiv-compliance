@@ -5,6 +5,7 @@
  *
  *   npm run seed          — insert only if the database is empty
  *   npm run seed:reset    — wipe and re-insert
+ *   npm run seed:purge-tests — delete Test Pvt. Ltd. / Test Private Limited rows only
  */
 
 import { db, ensureDatabaseInitialized } from "@/lib/db";
@@ -19,6 +20,7 @@ import {
   createMeeting,
   getCompanyContext,
   listCompanies,
+  purgeTestSeedCompanies,
   upsertFiling,
   upsertRegister
 } from "@/lib/repository";
@@ -26,8 +28,19 @@ import type { CompanyInput } from "@/lib/repository";
 import type { Director } from "@/lib/types";
 
 const reset = process.argv.includes("--reset");
+const purgeTests = process.argv.includes("--purge-tests");
 
 ensureDatabaseInitialized();
+
+if (purgeTests) {
+  const removed = purgeTestSeedCompanies();
+  if (removed.length === 0) console.log("No Test Pvt. Ltd. / Test Private Limited companies to remove.");
+  else {
+    console.log(`Removed ${removed.length} test compan${removed.length === 1 ? "y" : "ies"}:`);
+    for (const row of removed) console.log(`  ${row.name}  (${row.id})`);
+  }
+  process.exit(0);
+}
 
 if (reset) {
   db.exec("DELETE FROM audit_log; DELETE FROM registers; DELETE FROM filings; DELETE FROM statutory_events; DELETE FROM meetings; DELETE FROM kmp; DELETE FROM directors; DELETE FROM companies;");

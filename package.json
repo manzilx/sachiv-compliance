@@ -12,6 +12,7 @@
     "test": "vitest run",
     "seed": "npx tsx scripts/seed.mts",
     "seed:reset": "npx tsx scripts/seed.mts --reset",
+    "seed:purge-tests": "npx tsx scripts/seed.mts --purge-tests",
     "verify": "npm run check && npm test && npm run build"
   },
   "dependencies": {

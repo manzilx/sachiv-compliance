@@ -162,6 +162,30 @@ export function getCompany(id: string): Company | null {
   return row ? toCompany(row) : null;
 }
 
+/** Names that look like wizard/test junk, never the official demo seed. */
+export function isTestSeedCompanyName(name: string): boolean {
+  const n = name.trim().toLowerCase().replace(/\s+/g, " ");
+  return (
+    n === "test private limited" ||
+    n.startsWith("test private limited ") ||
+    n === "test pvt ltd" ||
+    n === "test pvt. ltd" ||
+    n === "test pvt. ltd." ||
+    n.startsWith("test pvt") ||
+    /^test pvt\.?\s*ltd/.test(n)
+  );
+}
+
+export function purgeTestSeedCompanies(): { id: string; name: string }[] {
+  ensureDatabaseInitialized();
+  const rows = (db.prepare("SELECT id, name FROM companies").all() as { id: string; name: string }[]).filter((row) =>
+    isTestSeedCompanyName(row.name)
+  );
+  const del = db.prepare("DELETE FROM companies WHERE id = ?");
+  for (const row of rows) del.run(row.id);
+  return rows;
+}
+
 export type CompanyInput = Omit<Company, "id" | "createdAt" | "updatedAt">;
 
 export function createCompany(input: CompanyInput): Company {

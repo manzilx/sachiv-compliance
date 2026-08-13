@@ -6,7 +6,7 @@ export function makeCompany(overrides: Partial<Company> = {}): Company {
   return {
     id: "co-1",
     cin: "U74999MH2019PTC123456",
-    name: "Test Private Limited",
+    name: "Fixture Co Private Limited",
     companyClass: "private",
     category: "company-limited-by-shares",
     listingStatus: "unlisted",
