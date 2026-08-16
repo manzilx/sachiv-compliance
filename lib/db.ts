@@ -13,6 +13,10 @@ mkdirSync(dirname(dbPath), { recursive: true });
 export const db = new Database(dbPath);
 db.pragma("journal_mode = WAL");
 db.pragma("foreign_keys = ON");
+// Next.js build-time page-data collection opens several worker processes against this
+// same fresh file concurrently; without a timeout a competing writer gets SQLITE_BUSY
+// immediately instead of waiting the moment it takes the other transaction to finish.
+db.pragma("busy_timeout = 5000");
 
 let initialized = false;
 
